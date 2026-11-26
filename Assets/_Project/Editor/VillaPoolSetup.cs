@@ -20,6 +20,8 @@ namespace Rubber.EditorTools
         {
             var scene=SceneManager.GetActiveScene();if(Application.isPlaying||Lightmapping.isRunning||scene.path!=ModernVillaSetup.ScenePath)throw new InvalidOperationException("Modern Villa Edit mode required");
             if(GameObject.Find("Modern Villa - Pool Water Test"))throw new InvalidOperationException("Pool test already exists; preserve current configuration.");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/PoolWater.mat");
+            if (!material) throw new InvalidOperationException("Shared pool water material is missing.");
             Directory.CreateDirectory("Docs/VillaPool");Directory.CreateDirectory(Folder);AssetDatabase.Refresh();
             EditorSceneManager.SaveScene(scene);if(!File.Exists("Docs/VillaPool/BeforeWater.unity.backup"))File.Copy(scene.path,"Docs/VillaPool/BeforeWater.unity.backup");
             var root=new GameObject("Modern Villa - Pool Water Test");Undo.RegisterCreatedObjectUndo(root,"Add pool water prototype");var water=root.AddComponent<VillaPoolWater>();root.transform.position=new Vector3(0,.1f,0);
@@ -37,7 +39,7 @@ namespace Rubber.EditorTools
                 water.wetCells[z*water.columns+x]=true;int k=vertex.Count;vertex.Add(new Vector3(px,0,pz));vertex.Add(new Vector3(px,0,pz+.1f));vertex.Add(new Vector3(px+.1f,0,pz+.1f));vertex.Add(new Vector3(px+.1f,0,pz));tris.AddRange(new[]{k,k+1,k+2,k,k+2,k+3});
             }
             var mesh=new Mesh{name="Pool water footprint",indexFormat=IndexFormat.UInt32};mesh.SetVertices(vertex);mesh.SetTriangles(tris,0);mesh.RecalculateNormals();mesh.RecalculateBounds();AssetDatabase.CreateAsset(mesh,Folder+"/PoolWaterSurface.asset");
-            var surface=new GameObject("Water surface");surface.transform.SetParent(root.transform,false);surface.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=surface.AddComponent<MeshRenderer>();var material=new Material(Shader.Find("Rubber/Pool Water"));AssetDatabase.CreateAsset(material,Folder+"/PoolWater.mat");renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.Off;water.surface=renderer;
+            var surface=new GameObject("Water surface");surface.transform.SetParent(root.transform,false);surface.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=surface.AddComponent<MeshRenderer>();renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.Off;water.surface=renderer;
             var volume=root.AddComponent<BoxCollider>();volume.isTrigger=true;volume.center=new Vector3(-6.25f,-1,26.8f);volume.size=new Vector3(15.7f,2,9.4f);
             var ducks=new List<VillaDuckBuoyancy>();var report=new List<string>();
             var files=Directory.GetFiles("Assets/_Project/Prefabs/Ducks","*.fbx").OrderBy(p=>p).ToArray();

@@ -16,13 +16,19 @@ namespace Rubber.EditorTools
             Undo.RecordObject(material,"Refine water ripples depth and refraction");
             material.SetColor("_DeepColor",new Color(.008f,.085f,.13f,1));
             material.SetFloat("_DepthDistance",1.8f);
-            material.SetFloat("_Density",.8f);
-            material.SetFloat("_WaveStrength",.035f);
+            material.SetFloat("_Density",.78f);
+            material.SetFloat("_WaveStrength",.077f);
             material.SetFloat("_WaveSpeed",.65f);
-            material.SetFloat("_RefractionPixels",3);
+            material.SetFloat("_RefractionPixels",8.5f);
+            material.SetFloat("_ReflectionRoughness", .095f);
+            material.SetFloat("_CausticStrength", .36f);
+            material.SetFloat("_SunGlintStrength", 1.35f);
+            material.SetFloat("_SSRStrength", 1f);
+            material.SetFloat("_SSRMaxDistance", 12f);
+            material.SetFloat("_SSRThickness", .16f);
             EditorUtility.SetDirty(material);AssetDatabase.SaveAssets();
             ShaderUtil.CompilePass(material,0,true);
-            var lines=new System.Collections.Generic.List<string>{"Shared material saved: "+AssetDatabase.GetAssetPath(material),"Wave scales=2, directions=4; depth distance=1.8m; absorption=0.8; refraction <=3 pixels per axis.","Existing reflection settings unchanged. No additional cameras or render passes.","Shader errors="+ShaderUtil.ShaderHasError(material.shader),"Play mode and performance tests were not run."};
+            var lines=new System.Collections.Generic.List<string>{"Shared material saved: "+AssetDatabase.GetAssetPath(material),"Five wave directions; depth distance=1.8m; absorption=0.78; refraction <=8.5 pixels per axis.","Pool SSR uses up to 28 depth steps, a 12m range, and environment reflections on misses.","Shader errors="+ShaderUtil.ShaderHasError(material.shader),"Play mode and performance tests were not run."};
             foreach(var message in ShaderUtil.GetShaderMessages(material.shader))lines.Add(message.severity+": "+message.message);
             Directory.CreateDirectory("Docs/VillaPool");File.WriteAllLines("Docs/VillaPool/surface-settings.txt",lines);
         }

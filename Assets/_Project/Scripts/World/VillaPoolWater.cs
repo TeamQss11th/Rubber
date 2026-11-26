@@ -22,6 +22,8 @@ namespace Rubber.World
         public bool[] wetCells;
         public float bottom=-1.9f;
         public Renderer surface;
+        static readonly int SceneReflectionId = Shader.PropertyToID("_PoolReflectionIntensity");
+        static readonly int LegacyReflectionId = Shader.PropertyToID("_ReflectionStrength");
         MaterialPropertyBlock properties;
         public float Height=>transform.position.y;
         public bool Contains(Vector3 point)
@@ -31,9 +33,21 @@ namespace Rubber.World
         }
         void LateUpdate()
         {
-            if(!surface)return;
-            if(properties==null)properties=new MaterialPropertyBlock();
-            surface.GetPropertyBlock(properties);properties.SetColor("_BaseColor",surface.sharedMaterial.GetColor("_BaseColor"));properties.SetFloat("_ReflectionStrength",Mathf.Clamp01(RenderSettings.reflectionIntensity));surface.SetPropertyBlock(properties);
+            if (!surface)
+                return;
+
+            var material = surface.sharedMaterial;
+            if (!material)
+                return;
+
+            int reflectionId = material.HasProperty(SceneReflectionId) ? SceneReflectionId : LegacyReflectionId;
+            if (!material.HasProperty(reflectionId))
+                return;
+
+            properties ??= new MaterialPropertyBlock();
+            surface.GetPropertyBlock(properties);
+            properties.SetFloat(reflectionId, Mathf.Clamp01(RenderSettings.reflectionIntensity));
+            surface.SetPropertyBlock(properties);
         }
     }
 }

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: PoolWater
-  m_Shader: {fileID: 4800000, guid: f9ad0a9821a7592469d20b8bbba192ad, type: 3}
+  m_Shader: {fileID: -6465566751694194690, guid: 52f48a4ddaf54e99bec9c1c49e196163, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -18,21 +18,56 @@ Material:
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap: {}
-  disabledShaderPasses: []
+  disabledShaderPasses:
+  - MOTIONVECTORS
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - unity_Lightmaps:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_LightmapsInd:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_ShadowMasks:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Density: 0.8
+    - _CausticStrength: 0.36
+    - _Density: 0.78
     - _DepthDistance: 1.8
+    - _PoolReflectionIntensity: 1
+    - _QueueControl: 0
+    - _QueueOffset: 0
+    - _ReflectionRoughness: 0.095
     - _ReflectionStrength: 1
-    - _RefractionPixels: 3
+    - _RefractionPixels: 8.5
+    - _SSRMaxDistance: 12
+    - _SSRStrength: 1
+    - _SSRThickness: 0.16
+    - _SunGlintStrength: 1.35
     - _WaveSpeed: 0.65
-    - _WaveStrength: 0.035
+    - _WaveStrength: 0.077
     m_Colors:
     - _BaseColor: {r: 0.025, g: 0.27999997, b: 0.31999996, a: 0.34}
     - _DeepColor: {r: 0.008, g: 0.085, b: 0.13, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!114 &5351822707768762539
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 10
