@@ -1,0 +1,77 @@
+Shader "Finduck/Meadow Edges"
+{
+    Properties
+    {
+        _BaseMap("Grass", 2D) = "white" {}
+        _BaseColor("Grass tint", Color) = (1,1,1,1)
+        _Sand("Sand", 2D) = "white" {}
+        _RockTint("Rock tint", Color) = (1,1,1,1)
+        _WalkTint("Walk tint", Color) = (1,1,1,1)
+        _Smoothness("Smoothness", Range(0,1)) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
+        Pass
+        {
+            Tags { "LightMode"="UniversalForwardOnly" }
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_Sand); SAMPLER(sampler_Sand);
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor, _RockTint, _WalkTint;
+                half _Smoothness;
+            CBUFFER_END
+            struct Varyings
+            {
+                float4 clipPos : SV_POSITION;
+                float3 world : TEXCOORD0;
+                half3 normal : TEXCOORD1;
+                float2 uv : TEXCOORD2;
+                half3 weights : COLOR;
+            };
+            Varyings Vert(float3 position : POSITION, half3 normal : NORMAL, float2 uv : TEXCOORD0, half4 color : COLOR)
+            {
+                Varyings output;
+                output.world=TransformObjectToWorld(position);
+                output.clipPos=TransformWorldToHClip(output.world);
+                output.normal=TransformObjectToWorldNormal(normal);
+                output.uv=uv;
+                output.weights=color.rgb;
+                return output;
+            }
+            half4 Frag(Varyings input) : SV_Target
+            {
+                half3 grass=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,input.uv).rgb*_BaseColor.rgb;
+                half3 sand=SAMPLE_TEXTURE2D(_Sand,sampler_Sand,input.uv).rgb;
+                half3 w=input.weights;
+                half3 edge=w.r*_RockTint.rgb+w.g*sand+w.b*sand*_WalkTint.rgb;
+                InputData lighting=(InputData)0;
+                lighting.positionWS=input.world;
+                lighting.normalWS=normalize(input.normal);
+                lighting.viewDirectionWS=GetWorldSpaceNormalizeViewDir(input.world);
+                lighting.shadowCoord=TransformWorldToShadowCoord(input.world);
+                lighting.bakedGI=SampleSH(lighting.normalWS);
+                lighting.shadowMask=half4(1,1,1,1);
+                SurfaceData surface=(SurfaceData)0;
+                surface.albedo=grass*saturate(1-w.r-w.g-w.b)+edge;
+                surface.occlusion=1;
+                surface.alpha=1;
+                surface.smoothness=_Smoothness;
+                half4 color=UniversalFragmentPBR(lighting,surface);
+                color.rgb=MixFog(color.rgb,ComputeFogFactor(TransformWorldToHClip(input.world).z));
+                return color;
+            }
+            ENDHLSL
+        }
+        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+        UsePass "Universal Render Pipeline/Lit/DepthOnly"
+        UsePass "Universal Render Pipeline/Lit/DepthNormals"
+    }
+}

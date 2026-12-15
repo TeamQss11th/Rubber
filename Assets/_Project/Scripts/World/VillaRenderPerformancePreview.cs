@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -16,6 +17,8 @@ namespace Rubber.World
         private UniversalRenderPipelineAsset occlusion;
         private RenderingMode mode;
         private string modeLabel = "Original";
+        private readonly List<Canvas> hiddenCanvases = new();
+        public static bool PreviewUiHidden { get; private set; }
 
         private void OnEnable()
         {
@@ -47,6 +50,9 @@ namespace Rubber.World
         private void Update()
         {
             var keyboard = Keyboard.current;
+            if (SceneManager.GetActiveScene() == gameObject.scene && keyboard?.f10Key.wasPressedThisFrame == true)
+                SetPreviewUiHidden(!PreviewUiHidden);
+
             if (!instancing || benchmarkRunning || keyboard == null)
                 return;
 
@@ -76,6 +82,9 @@ namespace Rubber.World
 
         private void OnDisable()
         {
+            if (PreviewUiHidden)
+                SetPreviewUiHidden(false);
+
             if (benchmarkRunning) StopAllCoroutines();
             RestoreBenchmark();
 
@@ -90,8 +99,33 @@ namespace Rubber.World
 
         private void OnGUI()
         {
+            if (PreviewUiHidden)
+                return;
+
             string description = benchmarkRunning ? "Measuring: " + modeLabel : "F8: " + modeLabel;
-            GUI.Box(new Rect(12f, 40f, 480f, 26f), description + "   |   F9: benchmark");
+            GUI.Box(new Rect(12f, 40f, 480f, 26f), description + "   |   F9: benchmark   |   F10: hide UI");
+        }
+
+        private void SetPreviewUiHidden(bool hidden)
+        {
+            PreviewUiHidden = hidden;
+            if (hidden)
+            {
+                foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include))
+                {
+                    if (!canvas.enabled)
+                        continue;
+
+                    hiddenCanvases.Add(canvas);
+                    canvas.enabled = false;
+                }
+                return;
+            }
+
+            foreach (var canvas in hiddenCanvases)
+                if (canvas)
+                    canvas.enabled = true;
+            hiddenCanvases.Clear();
         }
     }
 }

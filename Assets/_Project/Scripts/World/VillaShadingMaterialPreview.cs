@@ -172,6 +172,9 @@ namespace Rubber.World
 
         private void OnGUI()
         {
+            if (VillaRenderPerformancePreview.PreviewUiHidden)
+                return;
+
             string mode = showGraded ? "Shading preview" : "Original materials";
             GUI.Box(new Rect(12f, 12f, 340f, 26f), $"F7: {mode} ({surfaces.Count} renderers)");
         }

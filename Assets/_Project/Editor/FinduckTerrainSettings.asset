@@ -1,0 +1,145 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b5064e7698cf6345b29f377eef4e1b4, type: 3}
+  m_Name: FinduckTerrainSettings
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::Rubber.EditorTools.FinduckTerrainSettings
+  meadowScale: 1
+  gardenHeight: 1.6
+  ridgeHeight: 3.1
+  saddleHeight: 1.25
+  pathFalloff: 9
+  rockThreshold: 0.32
+  coastalRockWidth: 3.4
+  beachWidth: 5
+  bayVariation: 1
+  terrace:
+  - {x: -19, y: -6}
+  - {x: -3, y: -6}
+  - {x: -3, y: -3}
+  - {x: 16, y: -3}
+  - {x: 16, y: 2}
+  - {x: 23, y: 2}
+  - {x: 23, y: 4}
+  - {x: 37, y: 4}
+  - {x: 37, y: 33}
+  - {x: 33, y: 33}
+  - {x: 33, y: 42}
+  - {x: 40, y: 42}
+  - {x: 40, y: 57}
+  - {x: 35, y: 57}
+  - {x: 35, y: 67}
+  - {x: 20, y: 67}
+  - {x: 20, y: 61}
+  - {x: 14, y: 61}
+  - {x: 14, y: 49}
+  - {x: 20, y: 49}
+  - {x: 20, y: 44}
+  - {x: 25, y: 44}
+  - {x: 25, y: 33}
+  - {x: 22, y: 33}
+  - {x: 22, y: 28}
+  - {x: 10, y: 28}
+  - {x: 10, y: 33}
+  - {x: 4, y: 33}
+  - {x: 4, y: 28}
+  - {x: -5, y: 28}
+  - {x: -5, y: 26}
+  - {x: -19, y: 26}
+  routes:
+  - name: Lookout
+    enabled: 1
+    width: 3.2
+    junctionRadius: 3
+    points:
+    - {x: -16, y: 3}
+    - {x: -22, y: -6}
+    - {x: -31, y: -13}
+    - {x: -37, y: -27}
+    - {x: -39, y: -37}
+    - {x: -32, y: -48}
+    - {x: -26, y: -50}
+    - {x: -19, y: -45}
+    - {x: -15, y: -33}
+    - {x: -6, y: -25}
+    - {x: 5, y: -16}
+    - {x: 9, y: 0}
+  - name: Garden
+    enabled: 1
+    width: 3.6
+    junctionRadius: 3
+    points:
+    - {x: -16, y: 20}
+    - {x: -29, y: 21}
+    - {x: -38, y: 29}
+    - {x: -40, y: 42}
+    - {x: -34, y: 48}
+    - {x: -23, y: 50}
+    - {x: -12, y: 59}
+  - name: Lounge
+    enabled: 1
+    width: 3
+    junctionRadius: 3
+    points:
+    - {x: -12, y: 59}
+    - {x: -4, y: 66}
+    - {x: 6, y: 70}
+    - {x: 13, y: 67}
+    - {x: 19, y: 59}
+  - name: Garden link
+    enabled: 0
+    width: 4
+    junctionRadius: 3
+    points:
+    - {x: -17, y: 24}
+    - {x: -12, y: 31}
+    - {x: -2, y: 35}
+    - {x: 0, y: 45}
+    - {x: 7, y: 51}
+    - {x: 17, y: 52}
+  - name: Villa walk
+    enabled: 0
+    width: 3
+    junctionRadius: 2.5
+    points:
+    - {x: 7, y: 31}
+    - {x: 4, y: 35}
+    - {x: -2, y: 35}
+  - name: Hill walk
+    enabled: 0
+    width: 2.6
+    junctionRadius: 2.5
+    points:
+    - {x: -12, y: 59}
+    - {x: -10, y: 52}
+    - {x: -5, y: 47}
+    - {x: 0, y: 45}
+  - name: Beach walk
+    enabled: 1
+    width: 4.4
+    junctionRadius: 4
+    points:
+    - {x: -6, y: -25}
+    - {x: 9, y: -28}
+    - {x: 28, y: -18}
+    - {x: 42, y: -3}
+    - {x: 47, y: 13}
+    - {x: 44, y: 28}
+    - {x: 37, y: 35}
+    - {x: 30, y: 39}
+  - name: Beach access
+    enabled: 1
+    width: 3.8
+    junctionRadius: 4
+    points:
+    - {x: 32, y: 17}
+    - {x: 41, y: 17}
+    - {x: 47, y: 13}
