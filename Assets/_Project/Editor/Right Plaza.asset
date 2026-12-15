@@ -1,0 +1,92 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3bff37bf6f0d4254f98560e34cbe5437, type: 3}
+  m_Name: Right Plaza
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::FinduckPlazaSettings
+  area: 0
+  bounds:
+    serializedVersion: 2
+    x: 30
+    y: 27
+    width: 22
+    height: 32
+  promenade:
+    serializedVersion: 2
+    x: 36
+    y: 27
+    width: 3
+    height: 25
+  exclusions: []
+  plantDensity: 1
+  clearance: 0.35
+  seed: 17
+  placements:
+  - prefab: {fileID: 3925259362077979391, guid: 59b3b87a7fa737044874c0c9a4cfe5ad, type: 3}
+    stage: 0
+    position: {x: 45, y: 54}
+    yaw: 90
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: 0, y: 0}
+  - prefab: {fileID: 4860878744029063158, guid: cb4a67f7529bb4e44b2c632ae09db316, type: 3}
+    stage: 1
+    position: {x: 46, y: 43}
+    yaw: 11
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: 0, y: 0}
+  - prefab: {fileID: 8866851614257993549, guid: e7030c032494caa499cf5dffd9feb1a4, type: 3}
+    stage: 1
+    position: {x: 33, y: 48}
+    yaw: 210
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: 0, y: 0}
+  - prefab: {fileID: 1506871232781150734, guid: b2ea9000952cc8f45af740cc8d15a202, type: 3}
+    stage: 2
+    position: {x: 42, y: 42}
+    yaw: 17
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: 0, y: 0}
+  - prefab: {fileID: 6822531773320086993, guid: 026ffac31623bb140a1b412b65a63112, type: 3}
+    stage: 2
+    position: {x: 41, y: 38}
+    yaw: 48
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: 0, y: 0}
+  - prefab: {fileID: 6822531773320086993, guid: 026ffac31623bb140a1b412b65a63112, type: 3}
+    stage: 2
+    position: {x: 42, y: 44}
+    yaw: 205
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: 0, y: 0}
+  - prefab: {fileID: 202467028629063475, guid: f8a722069f3495749a091fd9d8ade1b8, type: 3}
+    stage: 3
+    position: {x: 32, y: 51}
+    yaw: 66
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: -8, y: 8}
+  - prefab: {fileID: 621863913904260915, guid: 2a65437d59d62de47869533458954469, type: 3}
+    stage: 3
+    position: {x: 34, y: 50.7}
+    yaw: 86
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: -8, y: 8}
+  - prefab: {fileID: 5301731176309840218, guid: c25da53f007c9fc4fb836c95d0a4d467, type: 3}
+    stage: 4
+    position: {x: 32, y: 46}
+    yaw: 20
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: 0, y: 0}
+  - prefab: {fileID: 8419474293645259369, guid: 2641a05850d1c0e439ae60b425acd2ec, type: 3}
+    stage: 3
+    position: {x: 47, y: 47}
+    yaw: 68
+    scaleRange: {x: 1, y: 1}
+    yawRange: {x: -8, y: 8}

@@ -1,0 +1,229 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b5064e7698cf6345b29f377eef4e1b4, type: 3}
+  m_Name: FinduckSetback
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::Rubber.EditorTools.FinduckTerrainSettings
+  meadowScale: 1
+  gardenHeight: 1.6
+  gardenCrest: 3.6
+  ridgeHeight: 3.1
+  westSummitLift: 6.8
+  saddleHeight: 1.25
+  ledgeHeight: 1.05
+  headlandHeight: 1.25
+  pathFalloff: 9
+  rockThreshold: 0.32
+  coastalRockWidth: 3.4
+  beachWidth: 5
+  bayVariation: 1
+  resortFloors: 1
+  overlookHeight: 2.72
+  terrace:
+  - {x: -29, y: -6}
+  - {x: -13, y: -6}
+  - {x: -13, y: -3}
+  - {x: 6, y: -3}
+  - {x: 6, y: 2}
+  - {x: 10, y: 2}
+  - {x: 10, y: 5}
+  - {x: 14, y: 5}
+  - {x: 14, y: 11}
+  - {x: 20, y: 11}
+  - {x: 20, y: 2}
+  - {x: 23, y: 2}
+  - {x: 23, y: 4}
+  - {x: 37, y: 4}
+  - {x: 37, y: 33}
+  - {x: 33, y: 33}
+  - {x: 33, y: 43}
+  - {x: 37, y: 43}
+  - {x: 37, y: 59}
+  - {x: 34, y: 59}
+  - {x: 34, y: 66}
+  - {x: 22, y: 66}
+  - {x: 22, y: 59}
+  - {x: 14, y: 59}
+  - {x: 14, y: 49}
+  - {x: 25, y: 49}
+  - {x: 25, y: 33}
+  - {x: 22, y: 33}
+  - {x: 22, y: 28}
+  - {x: 19, y: 28}
+  - {x: 19, y: 24}
+  - {x: 16, y: 24}
+  - {x: 16, y: 17}
+  - {x: 10, y: 17}
+  - {x: 10, y: 28}
+  - {x: 0, y: 28}
+  - {x: 0, y: 33}
+  - {x: -6, y: 33}
+  - {x: -6, y: 28}
+  - {x: -15, y: 28}
+  - {x: -15, y: 26}
+  - {x: -29, y: 26}
+  routes:
+  - name: Villa to headland
+    enabled: 1
+    width: 3.4
+    junctionRadius: 2.5
+    points:
+    - {x: -2, y: -2.85}
+    - {x: -2, y: -15}
+    - {x: -7, y: -33}
+    - {x: -17, y: -35}
+    - {x: -28, y: -26}
+    - {x: -34, y: -14}
+    - {x: -41, y: -7}
+    widthScale:
+    - 1.18
+    - 1
+    - 0.93
+    - 1.04
+    - 0.83
+    - 0.89
+    - 0.85
+  - name: Garden return
+    enabled: 1
+    width: 2.85
+    junctionRadius: 2.5
+    points:
+    - {x: -28, y: 36}
+    - {x: -17, y: 36}
+    - {x: -10, y: 46}
+    - {x: -2, y: 51}
+    widthScale:
+    - 1
+    - 1.08
+    - 0.9
+    - 1.15
+  - name: Pool gate
+    enabled: 1
+    width: 2.7
+    junctionRadius: 2.5
+    points:
+    - {x: -43, y: 14}
+    - {x: -37, y: 15}
+    - {x: -33, y: 17.5}
+    - {x: -28.7, y: 18}
+    widthScale:
+    - 1.05
+    - 0.95
+    - 0.98
+    - 1.22
+  - name: Beach walk
+    enabled: 1
+    width: 3.6
+    junctionRadius: 3
+    points:
+    - {x: -5, y: -28}
+    - {x: 7, y: -27}
+    - {x: 19, y: -21}
+    - {x: 30, y: -14}
+    - {x: 39, y: -2}
+    - {x: 42, y: 9}
+    - {x: 41, y: 13}
+    - {x: 35, y: 14}
+    widthScale:
+    - 1.05
+    - 0.9
+    - 0.86
+    - 0.96
+    - 0.94
+    - 1
+    - 1.08
+    - 1.18
+  - name: Sand access
+    enabled: 1
+    width: 2.8
+    junctionRadius: 2
+    points:
+    - {x: 40, y: 13}
+    - {x: 45, y: 13}
+    - {x: 50, y: 13}
+    widthScale: []
+  - name: Plaza link
+    enabled: 1
+    width: 3.2
+    junctionRadius: 2.8
+    points:
+    - {x: -2, y: 51}
+    - {x: 3, y: 51.4}
+    - {x: 10, y: 54}
+    - {x: 16, y: 54}
+    widthScale:
+    - 1.05
+    - 0.95
+    - 0.98
+    - 1.22
+  - name: Villa garden entry
+    enabled: 1
+    width: 3.25
+    junctionRadius: 2.3
+    points:
+    - {x: -2, y: 31}
+    - {x: -2, y: 40}
+    - {x: -2, y: 51}
+    widthScale: []
+  - name: Rear promenade
+    enabled: 1
+    width: 2.65
+    junctionRadius: 2
+    points:
+    - {x: -41, y: -7}
+    - {x: -45, y: 3}
+    - {x: -43, y: 14}
+    - {x: -41, y: 25}
+    - {x: -40, y: 34}
+    - {x: -34, y: 36}
+    - {x: -28, y: 36}
+    widthScale:
+    - 1
+    - 0.94
+    - 1.18
+    - 0.92
+    - 1
+    - 1.06
+    - 1
+  - name: Rock lookout
+    enabled: 1
+    width: 2.45
+    junctionRadius: 2.4
+    points:
+    - {x: -17, y: -35}
+    - {x: -23, y: -40}
+    - {x: -32, y: -42}
+    - {x: -38, y: -46}
+    - {x: -42, y: -52}
+    widthScale:
+    - 1
+    - 0.93
+    - 0.88
+    - 1
+    - 1.35
+  - name: Garden rise
+    enabled: 1
+    width: 2.35
+    junctionRadius: 2
+    points:
+    - {x: -28, y: 36}
+    - {x: -31, y: 45}
+    - {x: -30, y: 54}
+    - {x: -24, y: 60}
+    - {x: -16, y: 62}
+    - {x: -13, y: 69}
+    widthScale:
+    - 1
+    - 0.93
+    - 0.88
+    - 0.96
+    - 1.08
+    - 1.85
