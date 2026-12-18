@@ -38,21 +38,21 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CausticStrength: 0.36
-    - _Density: 0.78
-    - _DepthDistance: 1.8
+    - _CausticStrength: 0.49
+    - _Density: 0.53
+    - _DepthDistance: 2.4
     - _PoolReflectionIntensity: 1
     - _QueueControl: 0
     - _QueueOffset: 0
-    - _ReflectionRoughness: 0.095
+    - _ReflectionRoughness: 0.062
     - _ReflectionStrength: 1
-    - _RefractionPixels: 8.5
+    - _RefractionPixels: 5.5
     - _SSRMaxDistance: 12
     - _SSRStrength: 1
     - _SSRThickness: 0.16
     - _SunGlintStrength: 1.35
-    - _WaveSpeed: 0.65
-    - _WaveStrength: 0.077
+    - _WaveSpeed: 0.59
+    - _WaveStrength: 0.063
     m_Colors:
     - _BaseColor: {r: 0.025, g: 0.27999997, b: 0.31999996, a: 0.34}
     - _DeepColor: {r: 0.008, g: 0.085, b: 0.13, a: 1}

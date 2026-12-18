@@ -30,28 +30,23 @@ void VillaPoolRipples_float(float3 PositionWS, float Strength, float Speed, out 
 {
     float2 p = PositionWS.xz;
     float t = _Time.y * Speed;
-    float2 broadPhase = float2(dot(p, float2(2.3, 0.9)) - 1.9 * t,
-        dot(p, float2(-1.1, 3.1)) - 1.35 * t);
-    float3 shortPhase = float3(dot(p, float2(16.4, 6.2)) - 6.6 * t,
-        dot(p, float2(-9.5, 20.6)) - 8.1 * t,
-        dot(p, float2(23.4, -12.8)) - 9.3 * t);
-    // Slowly changing phase bends the short crests without changing their direction each frame.
-    float2 broadWaves = sin(broadPhase);
-    float2 phaseNoise = VillaPoolPhaseNoise(p * 2.7 - t * float2(0.46, -0.31));
-    float2 bend = (phaseNoise - 0.5) * 2.0;
-    shortPhase += float3(3.1 * bend.x + bend.y, -1.6 * bend.x + 2.8 * bend.y, 2.3 * bend.x - 2.0 * bend.y);
-    shortPhase += float3(0.92 * broadWaves.y, 0.72 * broadWaves.x, 0.53 * (broadWaves.x - broadWaves.y));
-    float2 broadFootprint = fwidth(broadPhase);
-    float3 shortFootprint = fwidth(shortPhase);
-    broadWaves *= exp2(-broadFootprint * broadFootprint);
-    float3 shortWaves = sin(shortPhase) * exp2(-shortFootprint * shortFootprint);
-    float2 broad = float2(0.93, 0.36) * broadWaves.x + float2(-0.33, 0.94) * (0.68 * broadWaves.y);
-    float2 fine = float2(0.94, 0.35) * shortWaves.x + float2(-0.42, 0.91) * (0.78 * shortWaves.y)
-        + float2(0.88, -0.48) * (0.62 * shortWaves.z);
-    fine *= lerp(0.68, 1.24, phaseNoise.x);
+    // Advect three independently oriented fields in world metres. The slow
+    // field bends the shorter crests so they never march in parallel rows.
+    float2 flow = VillaPoolPhaseNoise(p * .67 + float2(-.17, .12) * t) - .5;
+    float2 q = p + flow * .37;
+    float2 swell = VillaPoolPhaseNoise(float2(dot(q, float2(1.24, .52)),
+        dot(q, float2(-.86, 1.95))) + float2(-.48, .27) * t) * 2 - 1;
+    float2 mid = VillaPoolPhaseNoise(float2(dot(q, float2(3.75, -2.54)),
+        dot(q, float2(2.18, 3.22))) + float2(.76, .54) * t + .36 * swell) * 2 - 1;
+    float2 fine = VillaPoolPhaseNoise(float2(dot(q, float2(-4.79, 8.36)),
+        dot(q, float2(-7.24, -4.14))) + float2(-1.23, .8) * t + .62 * mid) * 2 - 1;
+    float footprint = length(fwidth(q));
+    mid *= 1.0 - smoothstep(.045, .25, footprint);
+    fine *= (1.0 - smoothstep(.017, .11, footprint)) * (.83 + .57 * flow.x);
 
-    Slope = (0.49 * broad + 0.32 * fine) * Strength;
-    float2 reflectionSlope = (0.32 * broad + 0.80 * fine) * Strength;
+    // Refraction sees the broader displacement. Reflections also catch capillary waves.
+    Slope = Strength * (.62 * swell + .30 * mid + .14 * fine);
+    float2 reflectionSlope = Strength * (.53 * swell + .85 * mid + .73 * fine);
     NormalWS = normalize(float3(-reflectionSlope.x, 1.0, -reflectionSlope.y));
 }
 
@@ -83,6 +78,13 @@ void VillaPoolRefraction_float(float3 PositionWS, float2 Slope, float Refraction
     float4 screen = ComputeScreenPos(TransformWorldToHClip(PositionWS));
     float2 sceneUV = screen.xy / screen.w;
     float3 floorWS;
+    if (GetWorldSpaceNormalizeViewDir(PositionWS).y < 0.0)
+    {
+        // Looking up through the surface. The sky has no depth.
+        Background = SampleSceneColor(saturate(sceneUV + Slope * .085));
+        WaterDepth = 0.0;
+        return;
+    }
     if (!VillaPoolScenePoint(sceneUV, floorWS))
         return;
 
@@ -115,7 +117,16 @@ void VillaPoolRefraction_float(float3 PositionWS, float2 Slope, float Refraction
     }
     FloorXZ = floorWS.xz;
     WaterDepth = clamp(PositionWS.y - floorWS.y, 0.0, 8.0);
+    // Keep tile contrast in the half-resolution URP opaque texture. Cap the correction
+    // relative to the centre sample so silhouettes can't introduce bright halos.
     Background = SampleSceneColor(sceneUV);
+    float2 texel = _CameraOpaqueTexture_TexelSize.xy;
+    float3 neighbours = SampleSceneColor(sceneUV + float2(texel.x,0)) +
+                        SampleSceneColor(sceneUV - float2(texel.x,0)) +
+                        SampleSceneColor(sceneUV + float2(0,texel.y)) +
+                        SampleSceneColor(sceneUV - float2(0,texel.y));
+    float3 detail = Background - neighbours * .25;
+    Background += bankFade * clamp(detail * .56, -.17 * Background, .17 * Background);
 #endif
 }
 
@@ -124,17 +135,28 @@ float VillaPoolCaustics(float2 FloorXZ, float Depth, float3 SunDir, float Speed)
     float3 underwaterSun = refract(-SunDir, float3(0.0, 1.0, 0.0), kVillaAirToWaterIOR);
     float2 p = FloorXZ - underwaterSun.xz * (Depth / max(0.35, -underwaterSun.y));
     float t = _Time.y * Speed;
-    float2 phase = float2(dot(p, float2(12.3, 4.1)) - t * 2.7,
-        dot(p, float2(-5.4, 13.5)) - t * 3.6);
-    float breakup = sin(dot(p, float2(4.1, -6.3)) + t * 1.55);
-    float2 curved = phase + sin(phase.yx) * float2(1.02, 0.91) + float2(0.63, -0.52) * breakup;
-    float2 crest = abs(sin(curved));
-    float2 antialias = min(fwidth(curved) * 0.5, 0.2);
-    float2 focusedLight = 1.0 - smoothstep(0.025, 0.22 + antialias, crest);
-    float depthFade = smoothstep(0.035, 0.21, Depth) * (1.0 - smoothstep(0.85, 3.25, Depth));
-    float detailFade = 1.0 - smoothstep(0.06, 0.20, length(fwidth(p)));
-    return max(focusedLight.x, 0.7 * focusedLight.y) * depthFade * detailFade
-        * smoothstep(0.02, 0.4, SunDir.y) * lerp(0.5, 1.0, saturate(0.5 + 0.5 * breakup));
+    // Warped cellular ridges approximate the moving bands of focused sunlight.
+    float2 flow = VillaPoolPhaseNoise(p * 1.43 + float2(.25,-.31) * t) - .5;
+    float2 q = float2(dot(p, float2(1.71, .91)), dot(p, float2(-.91, 1.71)))
+        + .83 * flow + float2(.13,.17) * t;
+    float2 cell = floor(q);
+    float2 f = frac(q);
+    float2 nearest = 4.0;
+    [unroll] for (int y = -1; y <= 1; ++y)
+    [unroll] for (int x = -1; x <= 1; ++x)
+    {
+        float2 offset = float2(x,y);
+        float2 seed = VillaPoolCellPhase(cell + offset);
+        float2 delta = offset + .5 + .39 * sin(6.283185 * seed + float2(.81,1.14) * t) - f;
+        float d = dot(delta,delta);
+        nearest = float2(min(nearest.x,d), min(nearest.y,max(nearest.x,d)));
+    }
+    float ridge = sqrt(nearest.y) - sqrt(nearest.x);
+    float pixel = max(.001, length(fwidth(q)));
+    float width = .076 + .042 * flow.y;
+    float focus = (1.0 - smoothstep(.0, width + pixel, ridge)) * width / (width + .52 * pixel);
+    float depthFade = smoothstep(.04, .25, Depth) * (1.0 - smoothstep(1.5, 3.8, Depth));
+    return focus * depthFade * smoothstep(.02,.4,SunDir.y) * (.84 + .55 * flow.x);
 }
 
 float VillaPoolFresnel(float cosIncident, float cosTransmitted)
@@ -152,7 +174,26 @@ void VillaPoolOptics_float(float3 PositionWS, float3 NormalWS, float3 Background
 #if defined(SHADERGRAPH_PREVIEW)
     Color = lerp(ShallowTint.rgb, DeepTint.rgb, saturate((1.0 - NormalWS.y) * 120.0));
 #else
+    Color = Background;
     float3 viewWS = GetWorldSpaceNormalizeViewDir(PositionWS);
+    // From below, use the water-to-air critical angle. Outside Snell's window
+    // the underside reflects the pool instead of projecting the deck overhead.
+    UNITY_BRANCH
+    if (viewWS.y < 0.0)
+    {
+        float cosWater = saturate(dot(-NormalWS, viewWS));
+        float sinAir2 = (1.0 - cosWater * cosWater) / (kVillaAirToWaterIOR * kVillaAirToWaterIOR);
+        float cosAir = sqrt(saturate(1.0 - sinAir2));
+        float reflected = VillaPoolFresnel(cosAir, max(.001, cosWater));
+        float4 pixel = ComputeScreenPos(TransformWorldToHClip(PositionWS));
+        float3 ray = reflect(-viewWS, NormalWS);
+        float3 pool = GlossyEnvironmentReflection(ray, PositionWS, max(.12, Roughness), 1.0, pixel.xy / pixel.w);
+        float3 bounced = lerp(pool * SceneReflection, ScreenReflection.rgb, ScreenReflection.a);
+        float3 submerged = bounced * float3(.23, .74, .80) + ShallowTint.rgb * .23;
+        float3 through = lerp(Background, ShallowTint.rgb, .12);
+        Color = lerp(through, submerged, reflected);
+        return;
+    }
     float4 shadowCoord = TransformWorldToShadowCoord(PositionWS);
     Light sun = GetMainLight(shadowCoord);
     float sunVisibility = sun.distanceAttenuation * sun.shadowAttenuation;
@@ -165,18 +206,18 @@ void VillaPoolOptics_float(float3 PositionWS, float3 NormalWS, float3 Background
     float sunPeak = max(sun.color.r, max(sun.color.g, sun.color.b));
     float3 sunHue = sun.color / max(0.0001, sunPeak);
     float3 sunColor = sun.color / (1.0 + 0.48 * sunPeak);
-    float3 tile = Background * (1.0 + caustics * sunColor * sunVisibility);
+    float3 tile = Background * (1.0 + caustics * lerp(sunColor, sunPeak.xxx / (1.0 + .48 * sunPeak), .52) * sunVisibility);
 
     float3 tint = lerp(ShallowTint.rgb, DeepTint.rgb, smoothstep(0.0, max(0.1, DepthDistance), WaterDepth));
     float NoV = saturate(dot(NormalWS, viewWS));
     float cosTransmitted = sqrt(1.0 - kVillaAirToWaterIOR * kVillaAirToWaterIOR * (1.0 - NoV * NoV));
     float opticalDepth = WaterDepth / cosTransmitted;
-    float3 transmittance = exp2(-opticalDepth * max(0.05, Density) * float3(0.79, 0.36, 0.24));
-    float3 scatter = tint * (0.04 + 0.52 * SceneReflection + 0.36 * sunColor * sunVisibility);
+    float3 transmittance = exp2(-opticalDepth * max(0.05, Density) * float3(0.86, 0.26, 0.18));
+    float3 scatter = tint * (0.025 + 0.29 * SceneReflection + 0.21 * sunColor * sunVisibility);
     float fog = ComputeFogFactor(TransformWorldToHClip(PositionWS).z);
     float3 body = tile * transmittance + MixFog(scatter, fog) * (1.0 - transmittance);
 
-    float fresnel = VillaPoolFresnel(NoV, cosTransmitted);
+    float fresnel = VillaPoolFresnel(NoV, cosTransmitted) * .83;
     float4 screen = ComputeScreenPos(TransformWorldToHClip(PositionWS));
     float3 reflection = GlossyEnvironmentReflection(reflect(-viewWS, NormalWS), PositionWS,
         saturate(Roughness), 1.0, screen.xy / screen.w);
