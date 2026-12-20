@@ -14,19 +14,19 @@ namespace Rubber.EditorTools
     {
         const string Folder="Assets/_Project/Art/PoolPrototype";
         static VillaPoolSetup(){EditorApplication.update+=Poll;}
-        static void Poll(){const string request="Library/VillaPool.request";if(EditorApplication.isCompiling||EditorApplication.isUpdating||!File.Exists(request))return;string command=File.ReadAllText(request).Trim();File.Delete(request);try{if(command=="setup")Setup();if(command=="second")VillaSecondPoolSetup.Install();if(command=="test")VillaPoolChecks.Run();if(command=="stop")EditorApplication.isPlaying=false;}catch(Exception e){Directory.CreateDirectory("Docs/VillaPool");File.WriteAllText("Docs/VillaPool/error.txt",e.ToString());Debug.LogException(e);}}
+        static void Poll(){const string request="Library/VillaPool.request";if(EditorApplication.isCompiling||EditorApplication.isUpdating||!File.Exists(request))return;string command=File.ReadAllText(request).Trim();File.Delete(request);try{if(command=="setup")Setup();if(command=="second")VillaSecondPoolSetup.Install();if(command=="surface")VillaPoolSurfaceSettings.Apply();if(command=="test")VillaPoolChecks.Run();if(command=="stop")EditorApplication.isPlaying=false;}catch(Exception e){Directory.CreateDirectory("Docs/VillaPool");File.WriteAllText("Docs/VillaPool/error.txt",e.ToString());Debug.LogException(e);}}
         [MenuItem("Rubber/Pool/Install First Water Test")]
         public static void Setup()
         {
             var scene=SceneManager.GetActiveScene();if(Application.isPlaying||Lightmapping.isRunning||scene.path!=ModernVillaSetup.ScenePath)throw new InvalidOperationException("Modern Villa Edit mode required");
             if(GameObject.Find("Modern Villa - Pool Water Test"))throw new InvalidOperationException("Pool test already exists; preserve current configuration.");
             var material = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/PoolWater.mat");
-            if (!material) throw new InvalidOperationException("Shared pool material is missing.");
+            if (!material) throw new InvalidOperationException("Shared pool water material is missing.");
             Directory.CreateDirectory("Docs/VillaPool");Directory.CreateDirectory(Folder);AssetDatabase.Refresh();
             EditorSceneManager.SaveScene(scene);if(!File.Exists("Docs/VillaPool/BeforeWater.unity.backup"))File.Copy(scene.path,"Docs/VillaPool/BeforeWater.unity.backup");
             var root=new GameObject("Modern Villa - Pool Water Test");Undo.RegisterCreatedObjectUndo(root,"Add pool water prototype");var water=root.AddComponent<VillaPoolWater>();root.transform.position=new Vector3(0,.1f,0);
             water.origin=new Vector2(-14.1f,22.1f);water.columns=157;water.rows=94;water.wetCells=new bool[water.columns*water.rows];
-            Physics.SyncTransforms();var vertex=new List<Vector3>();var tris=new List<int>();
+            Physics.SyncTransforms();
             bool Wet(float x,float z)
             {
                 var hits=Physics.RaycastAll(new Vector3(x,.13f,z),Vector3.down,2.3f,~0,QueryTriggerInteraction.Ignore).OrderBy(h=>h.distance);
@@ -36,9 +36,11 @@ namespace Rubber.EditorTools
             {
                 float px=water.origin.x+x*.1f,pz=water.origin.y+z*.1f;
                 if(!Wet(px+.002f,pz+.002f)||!Wet(px+.098f,pz+.002f)||!Wet(px+.002f,pz+.098f)||!Wet(px+.098f,pz+.098f))continue;
-                water.wetCells[z*water.columns+x]=true;int k=vertex.Count;vertex.Add(new Vector3(px,0,pz));vertex.Add(new Vector3(px,0,pz+.1f));vertex.Add(new Vector3(px+.1f,0,pz+.1f));vertex.Add(new Vector3(px+.1f,0,pz));tris.AddRange(new[]{k,k+1,k+2,k,k+2,k+3});
+                water.wetCells[z*water.columns+x]=true;
             }
-            var mesh=new Mesh{name="Pool water footprint",indexFormat=IndexFormat.UInt32};mesh.SetVertices(vertex);mesh.SetTriangles(tris,0);mesh.RecalculateNormals();mesh.RecalculateBounds();AssetDatabase.CreateAsset(mesh,Folder+"/PoolWaterSurface.asset");
+            var mesh = new Mesh { name = "Pool water footprint" };
+            VillaPoolWaterline.BuildBackPool(mesh, root.transform);
+            AssetDatabase.CreateAsset(mesh,Folder+"/PoolWaterSurface.asset");
             var surface=new GameObject("Water surface");surface.transform.SetParent(root.transform,false);surface.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=surface.AddComponent<MeshRenderer>();renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.Off;water.surface=renderer;
             var volume=root.AddComponent<BoxCollider>();volume.isTrigger=true;volume.center=new Vector3(-6.25f,-1,26.8f);volume.size=new Vector3(15.7f,2,9.4f);
             var ducks=new List<VillaDuckBuoyancy>();var report=new List<string>();
@@ -53,7 +55,7 @@ namespace Rubber.EditorTools
                 var duck=go.AddComponent<VillaDuckBuoyancy>();duck.water=water;duck.floatPoints=new[]{new Vector3(-.09f,.035f,-.085f),new Vector3(.09f,.035f,-.085f),new Vector3(-.09f,.035f,.085f),new Vector3(.09f,.035f,.085f)};ducks.Add(duck);
             }
             var test=root.AddComponent<VillaPoolTestControls>();test.ducks=ducks.ToArray();test.water=water;test.walkthrough=UnityEngine.Object.FindAnyObjectByType<ModernVillaWalkthrough>();var checkpoints=test.walkthrough.checkpoints.ToList();test.poolCheckpoint=checkpoints.Count;checkpoints.Add(new ModernVillaWalkthrough.Checkpoint{label="Pool water and duck test",feet=new Vector3(1.1f,.3f,26.5f),yaw=270});test.walkthrough.checkpoints=checkpoints.ToArray();EditorUtility.SetDirty(test.walkthrough);
-            report.Add("Water cells="+water.wetCells.Count(v=>v)+" triangles="+tris.Count/3+" height="+water.Height);File.WriteAllLines("Docs/VillaPool/setup.txt",report);
+            report.Add("Water cells="+water.wetCells.Count(v=>v)+" triangles="+mesh.GetIndexCount(0)/3+" height="+water.Height);File.WriteAllLines("Docs/VillaPool/setup.txt",report);
             AssetDatabase.SaveAssets();EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
         }
     }

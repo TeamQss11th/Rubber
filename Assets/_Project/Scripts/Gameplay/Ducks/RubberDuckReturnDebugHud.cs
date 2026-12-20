@@ -61,7 +61,7 @@ namespace Rubber.Gameplay.Ducks
 
         private void OnGUI()
         {
-            if (!registry) return;
+            if (!registry || Rubber.World.VillaRenderPerformancePreview.PreviewUiHidden) return;
 
             labelStyle ??= new GUIStyle(GUI.skin.box)
             {
