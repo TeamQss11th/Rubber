@@ -1,0 +1,1 @@
+Covered cell centers sampled=3153; ground/cliff surfaces within 5cm of tile/sand level=0; filled cells collision checked=208.

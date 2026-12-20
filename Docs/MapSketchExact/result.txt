@@ -1,0 +1,1 @@
+OK: traced original sketch with independent floor/shore splines; clipped paving follows floor curve; pool retained; stone kept below the floor; sea follows outer contour. Scene saved.

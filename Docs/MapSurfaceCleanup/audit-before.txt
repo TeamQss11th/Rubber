@@ -1,0 +1,4 @@
+Near-coplanar tile/underlay samples=0; minimum separation=340282300000000000000000000000000000000.00000m
+Before: Island Ocean; position=(0.00, -0.65, 13.50); bounds=Center: (0.00, -0.65, 13.50), Extents: (1000.00, 0.00, 1000.00)
+Before: Unified island ground; position=(0.00, 0.00, 0.00); bounds=Center: (6.14, -0.55, -4.63), Extents: (75.70, 2.00, 105.51)
+Before: Sketch traced paving; position=(0.00, -1.80, 0.00); bounds=Center: (1.33, 1.45, 15.20), Extents: (59.90, 0.00, 82.21)

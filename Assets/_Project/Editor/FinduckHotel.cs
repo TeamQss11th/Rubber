@@ -8,6 +8,389 @@ namespace Rubber.EditorTools
 {
     internal static class FinduckHotel
     {
+        [MenuItem("Tools/Finduck/Plant rooftop beds")]
+        internal static void PlantRooftopBeds(){
+            var scene=SceneManager.GetActiveScene();
+            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity")
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var roof=scene.GetRootGameObjects().Single(o=>o.name=="BuildingD").transform.Find("Hotel roof garden");
+            const string label="Rooftop flower beds";
+            var previous=roof.Find(label);
+            if(previous && previous.Find("Roof bloom B"))return;
+            var parts=roof.GetComponentsInChildren<MeshRenderer>();
+            var beds=parts.Where(r=>r.name=="Planting bed").OrderBy(r=>r.bounds.center.x).ToArray();
+            if(beds.Length!=2)throw new InvalidOperationException("Check roof planters.");
+            const string folder="Assets/_Project/Art/MapIsland/";
+            const string path=folder+"RoofSoil.mat";
+            var soil=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!soil){
+                soil=new Material(AssetDatabase.LoadAssetAtPath<Material>(folder+"RaisedSand.mat"));
+                soil.SetColor("_BaseColor",new Color(.37f,.245f,.16f));
+                soil.SetFloat("_Smoothness",.03f);
+                soil.SetTextureScale("_BaseMap",new Vector2(3,1));
+                AssetDatabase.CreateAsset(soil,path);
+            }
+            Undo.IncrementCurrentGroup();
+            int group=Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(label);
+            try{
+                var root=previous?previous.gameObject:new GameObject(label);
+                if(!previous){
+                    Undo.RegisterCreatedObjectUndo(root,label);
+                    Undo.SetTransformParent(root.transform,roof,label);
+                }
+                foreach(var bed in beds){
+                    var b=bed.bounds;
+                    var stone=parts.Single(r=>r.name=="Limestone planter" && Mathf.Abs(r.bounds.center.x-b.center.x)<.01f);
+                    var box=stone.bounds;
+                    Undo.RecordObject(bed,label);
+                    bed.sharedMaterial=soil;
+                    // Keep the shrubs rooted at their existing height. Raise only the rim.
+                    void Rim(float x,float z,float w,float d){
+                        if(previous)return;
+                        var edge=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        edge.name="Limestone coping";
+                        edge.transform.position=new Vector3(x,box.max.y+.045f,z);
+                        edge.transform.localScale=new Vector3(w,.09f,d);
+                        edge.GetComponent<MeshRenderer>().sharedMaterial=stone.sharedMaterial;
+                        UnityEngine.Object.DestroyImmediate(edge.GetComponent<BoxCollider>());
+                        Undo.RegisterCreatedObjectUndo(edge,label);
+                        Undo.SetTransformParent(edge.transform,root.transform,label);
+                    }
+                    foreach(int side in new[]{-1,1}){
+                        Rim(b.center.x,b.center.z+side*(b.extents.z+.06f),box.size.x,.12f);
+                        Rim(b.center.x+side*(b.extents.x+.06f),b.center.z,.12f,b.size.z);
+                    }
+                    void Plant(string variety,float u,float offset,float height,float yaw){
+                        if(previous){
+                            var target=new Vector3(b.center.x+u*b.extents.x,b.max.y+.13f,b.center.z+offset);
+                            var near=previous.Cast<Transform>().Where(t=>t.gameObject.activeSelf && !t.name.StartsWith("Roof bloom") && t.name!="Limestone coping")
+                                .Where(t=>t.GetComponentsInChildren<MeshRenderer>().Any(r=>Vector3.Distance(r.bounds.center,target)<.32f)).ToArray();
+                            foreach(var t in near){
+                                var origin=PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(t.gameObject);
+                                if(!origin.EndsWith("/FlowerA.prefab") && !origin.EndsWith("/FlowerC.prefab"))return;
+                                Undo.RecordObject(t.gameObject,label);
+                                t.gameObject.SetActive(false);
+                                PrefabUtility.RecordPrefabInstancePropertyModifications(t.gameObject);
+                            }
+                        }
+                        var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Modern Villa/Prefabs/Plants/"+variety+".prefab");
+                        var plant=(GameObject)PrefabUtility.InstantiatePrefab(prefab,scene);
+                        Undo.RegisterCreatedObjectUndo(plant,label);
+                        plant.name="Roof bloom "+variety.Last();
+                        Undo.SetTransformParent(plant.transform,root.transform,label);
+                        Undo.RecordObject(plant.transform,label);
+                        plant.transform.rotation=Quaternion.Euler(0,yaw,0);
+                        Bounds Size()=>plant.GetComponentsInChildren<MeshRenderer>().Select(r=>r.bounds)
+                            .Aggregate((a,c)=>{a.Encapsulate(c);return a;});
+                        var size=Size().size;
+                        plant.transform.localScale*=Mathf.Min(height/size.y,.59f/Mathf.Max(size.x,size.z));
+                        var bounds=Size();
+                        plant.transform.position+=new Vector3(b.center.x+u*b.extents.x-bounds.center.x,
+                            b.max.y-.023f-bounds.min.y,b.center.z+offset-bounds.center.z);
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(plant.transform);
+                    }
+                    int flip=bed==beds[0]?1:-1;
+                    bool longBed=flip==1;
+                    Plant("FlowerB",-.39f,-.26f,.42f,40);
+                    Plant(longBed?"FlowerF":"FlowerA",-.50f,.10f,.39f,23);
+                    Plant(longBed?"FlowerA":"FlowerD",-.23f,-.04f,.32f,51);
+                    Plant(longBed?"FlowerE":"FlowerD",.39f,-.29f,.36f,46);
+                    Plant(longBed?"FlowerB":"FlowerG",.28f,.08f,.44f,28);
+                    Plant(longBed?"FlowerF":"FlowerD",.53f,.01f,.34f,60);
+                    Plant(longBed?"FlowerD":"FlowerB",.80f,-.25f,.32f,25);
+                    Plant(longBed?"FlowerC":"FlowerA",-.8f,-.24f,.35f,46);
+                }
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                Undo.CollapseUndoOperations(group);
+            }catch{Undo.RevertAllDownToGroup(group);throw;}
+        }
+
+        [MenuItem("Tools/Finduck/Seat guest rear door")]
+        internal static void SeatGuestRearDoor(){
+            var scene=SceneManager.GetActiveScene();
+            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity")
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var wing=scene.GetRootGameObjects().Single(o=>o.name=="Beach Villa - Expanded Grounds").transform.Find("Guest wing - vendor BuildingC");
+            var door=wing.GetComponentsInChildren<MeshRenderer>().Single(r=>r.name=="exterior Door");
+            var opening=door.transform.parent.GetComponent<MeshRenderer>().bounds;
+            var leaf=door.bounds;
+            if(leaf.size.z>1)return;
+            if(door.GetComponentInChildren<MonoBehaviour>() || door.GetComponent<Rigidbody>() ||
+                Mathf.Abs(opening.center.x-30.74f)>.04f || Mathf.Abs(Mathf.Max(leaf.size.x,leaf.size.z)-1.24f)>.05f)
+                throw new InvalidOperationException("Check rear door hardware.");
+            // Stand the static leaf open at the jamb, clear of the dining table.
+            var t=door.transform;
+            Undo.RecordObject(t,"Seat guest rear door");
+            t.Rotate(Vector3.up,-90,Space.World);
+            var b=door.bounds;
+            t.position+=new Vector3(opening.center.x+b.size.z*.5f-b.max.x,
+                opening.min.y-b.min.y,opening.center.z-b.min.z);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(t);
+            Physics.SyncTransforms();
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        [MenuItem("Tools/Finduck/Align guest entrance")]
+        internal static void AlignGuestEntrance(){
+            var scene=SceneManager.GetActiveScene();
+            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity")
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var roots=scene.GetRootGameObjects();
+            var wing=roots.Single(o=>o.name=="Beach Villa - Expanded Grounds").transform.Find("Guest wing - vendor BuildingC");
+            const string label="Guest wing - open door frames";
+            if(wing.Find(label))return;
+            var frames=roots.Single(o=>o.name=="Beach Villa - Layout Revision").GetComponentsInChildren<MeshRenderer>()
+                .Where(r=>r.name=="Window 2x2,5 straight frame" && Mathf.Abs(r.bounds.center.x-26.36f)<.04f
+                    && Mathf.Abs(r.bounds.center.z-12.25f)<1.1f).OrderBy(r=>r.bounds.center.z).ToArray();
+            if(frames.Length!=2 || frames[0].transform.parent.name!="WindowStraight")
+                throw new InvalidOperationException("Check the west lounge glazing.");
+            var opening=frames[0].bounds;
+            var glass=frames[1].bounds;
+            var finish=frames[1].sharedMaterial;
+            var gallery=wing.Find("Guest wing - second floor/Seaside gallery");
+            if(!gallery || !finish || Mathf.Abs(glass.min.y-1.45f)>.01f ||
+                Mathf.Abs(opening.max.z-glass.min.z)>.01f)
+                throw new InvalidOperationException("Unexpected guest facade.");
+            Undo.IncrementCurrentGroup();
+            int group=Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(label);
+            try{
+                // Keep the original window available but remove its glass, sill and
+                // full-height collision from the walking line as a single unit.
+                var window=frames[0].transform.parent.gameObject;
+                Undo.RecordObject(window,label);
+                window.SetActive(false);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(window);
+                var root=new GameObject(label);
+                root.transform.position=wing.position;
+                Undo.RegisterCreatedObjectUndo(root,label);
+                Undo.SetTransformParent(root.transform,wing,label);
+                void Portal(string name,Vector3 center,bool alongZ){
+                    const float width=2, height=2.5f, jamb=.085f;
+                    void Section(string part,float offset,float y,float w,float h){
+                        var obj=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        obj.name=name+" "+part;
+                        obj.transform.position=center+Vector3.up*y+(alongZ?Vector3.forward:Vector3.right)*offset;
+                        obj.transform.localScale=alongZ?new Vector3(.15f,h,w):new Vector3(w,h,.15f);
+                        obj.GetComponent<MeshRenderer>().sharedMaterial=finish;
+                        if(part=="header")UnityEngine.Object.DestroyImmediate(obj.GetComponent<BoxCollider>());
+                        Undo.RegisterCreatedObjectUndo(obj,label);
+                        Undo.SetTransformParent(obj.transform,root.transform,label);
+                    }
+                    Section("header",0,(height-jamb)/2,width,jamb);
+                    Section("left",-(width-jamb)/2,-jamb/2,jamb,height-jamb);
+                    Section("right",(width-jamb)/2,-jamb/2,jamb,height-jamb);
+                }
+                Portal("Lounge",new Vector3(opening.center.x,glass.center.y,opening.center.z),true);
+                Portal("Sun terrace",new Vector3(29,5.5f,16.13f),false);
+                Portal("Balcony",new Vector3(31.88f,5.5f,19),true);
+                Physics.SyncTransforms();
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                Undo.CollapseUndoOperations(group);
+            }catch{Undo.RevertAllDownToGroup(group);throw;}
+        }
+
+        [MenuItem("Tools/Finduck/Finish guest enclosure")]
+        internal static void FinishGuestEnclosure(){
+            var scene=SceneManager.GetActiveScene();
+            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity")
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var roots=scene.GetRootGameObjects();
+            var wing=roots.Single(o=>o.name=="Beach Villa - Expanded Grounds").transform.Find("Guest wing - vendor BuildingC");
+            var panels=wing.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r=>r.name=="Wall2x2,5 (9)" || r.name=="Wall2x2,5 (10)")
+                .Where(r=>Mathf.Abs(r.bounds.center.x-26.36f)<.03f && Mathf.Abs(r.bounds.center.z-18.25f)<1.1f).ToArray();
+            var steps=roots.Single(o=>o.name=="Beach Villa - Ground Repair").GetComponentsInChildren<MeshRenderer>()
+                .Where(r=>r.name=="StairsA" && r.bounds.center.z>20).OrderBy(r=>r.bounds.center.x).ToArray();
+            if(steps.Length!=4 || panels.Length!=2)throw new InvalidOperationException("Check rear entry and stair wall modules.");
+            Physics.SyncTransforms();
+            // Find the raised edge inside the four-metre recess between the planters.
+            var lip=Physics.OverlapBox(new Vector3(-3.5f,2.3f,26),new Vector3(.1f,.15f,5))
+                .Where(c=>c.name.StartsWith("Floor2x2")).Select(c=>c.bounds)
+                .Where(b=>Mathf.Abs(b.max.y-2.4f)<.05f && b.max.z<31)
+                .OrderByDescending(b=>b.max.z).FirstOrDefault();
+            if(lip.max.z<21 || lip.max.z>=31 || Mathf.Abs(lip.max.y-2.4f)>.05f)
+                throw new InvalidOperationException("Check rear terrace edge "+lip);
+            Undo.IncrementCurrentGroup();
+            int group=Undo.GetCurrentGroup();
+            const string label="Align garden stairs and close guest stair wall";
+            Undo.SetCurrentGroupName(label);
+            try{
+                for(int i=0;i<steps.Length;i++){
+                    var t=steps[i].transform;
+                    Undo.RecordObject(t,label);
+                    var b=steps[i].bounds;
+                    var scale=t.localScale;
+                    for(int axis=0;axis<3;axis++)
+                        if(Mathf.Abs(t.localToWorldMatrix.GetColumn(axis).normalized.y)>.99f)
+                            scale[axis]*=(lip.max.y-1.45f)/b.size.y;
+                    t.localScale=scale;
+                    b=steps[i].bounds;
+                    t.position+=new Vector3(-4.5f+i-b.center.x,lip.max.y-b.max.y,lip.max.z-b.min.z);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(t);
+                }
+                foreach(var wall in panels){
+                    Undo.RecordObject(wall.gameObject,label);
+                    wall.gameObject.SetActive(true);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(wall.gameObject);
+                }
+                Physics.SyncTransforms();
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                Undo.CollapseUndoOperations(group);
+            }catch{Undo.RevertAllDownToGroup(group);throw;}
+        }
+
+        [MenuItem("Tools/Finduck/Repair guest stairs")]
+        internal static void RepairGuestStairs(){
+            var scene=SceneManager.GetActiveScene();
+            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity")
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var stairs=scene.GetRootGameObjects().Single(g=>g.name=="Beach Villa - Expanded Grounds")
+                .transform.Find("Guest wing - vendor BuildingC/Guest wing - second floor/Gallery stairs");
+            const string label="Landing to pavement handrail";
+            if(stairs.Find(label))return;
+            var slope=stairs.Find("Walking slope").GetComponent<BoxCollider>();
+            var landing=stairs.Find("Roof2x2").GetComponent<Renderer>().bounds;
+            var rails=stairs.GetComponentsInChildren<MeshRenderer>().Where(r=>r.name=="Railing2m").ToArray();
+            var level=rails.Single(r=>r.bounds.size.z>1 && r.bounds.size.y<1);
+            var old=rails.Single(r=>r.bounds.size.y>1);
+            var start=slope.transform.TransformPoint(Vector3.back*slope.size.z*.5f);
+            var end=slope.transform.TransformPoint(Vector3.forward*slope.size.z*.5f);
+            var run=end.z-start.z;
+            var drop=start.y-end.y;
+            if(Mathf.Abs(start.z-landing.max.z)>.01f || Mathf.Abs(start.y-landing.max.y)>.01f ||
+                Mathf.Abs(run-2*level.bounds.size.z)>.04f)
+                throw new InvalidOperationException("Check the stair landing and ramp.");
+            Undo.IncrementCurrentGroup();
+            int group=Undo.GetCurrentGroup();
+            try{
+                // Fit the two original tread modules in world space, regardless of FBX axes.
+                for(int i=0;i<2;i++){
+                    var step=stairs.Find("Gallery flight "+i);
+                    var renderer=step.GetComponent<MeshRenderer>();
+                    var size=renderer.bounds.size;
+                    var ratio=new Vector3(landing.size.x*.5f/size.x,drop/size.y,run/size.z);
+                    Undo.RecordObject(step,label);
+                    var scale=step.localScale;
+                    for(int j=0;j<3;j++){
+                        var axis=step.localToWorldMatrix.GetColumn(j).normalized;
+                        scale[j]*=Mathf.Abs(axis.x)*ratio.x+Mathf.Abs(axis.y)*ratio.y+Mathf.Abs(axis.z)*ratio.z;
+                    }
+                    step.localScale=scale;
+                    step.position+=(start+end)*.5f+Vector3.right*((i-.5f)*landing.size.x*.5f)-renderer.bounds.center;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(step);
+                }
+                // Shear a horizontal vendor rail so uprights stay plumb and all
+                // four rails meet the landing at their original heights.
+                var mesh=UnityEngine.Object.Instantiate(level.GetComponent<MeshFilter>().sharedMesh);
+                var points=mesh.vertices;
+                var anchor=new Vector3(level.bounds.center.x,start.y,start.z);
+                for(int i=0;i<points.Length;i++){
+                    var p=level.transform.TransformPoint(points[i]);
+                    float t=(p.z-level.bounds.min.z)/level.bounds.size.z;
+                    float height=p.y-start.y;
+                    // The step noses rise above the smooth walking plane. Redistribute
+                    // the infill bars between the posts to clear every tread.
+                    if(height>.09f && height<.13f)height+=.135f;
+                    else if(height>.34f && height<.38f)height+=.09f;
+                    else if(height>.59f && height<.63f)height+=.045f;
+                    points[i]=new Vector3(p.x-anchor.x,height-t*drop*.5f,t*run*.5f);
+                }
+                mesh.vertices=points;
+                mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.RecalculateTangents();
+                AssetDatabase.CreateAsset(mesh,AssetDatabase.GenerateUniqueAssetPath("Assets/_Project/Art/MapIsland/GuestRail.asset"));
+                var root=new GameObject(label);
+                root.transform.position=anchor;
+                Undo.RegisterCreatedObjectUndo(root,label);
+                Undo.SetTransformParent(root.transform,stairs,label);
+                for(int i=0;i<2;i++){
+                    var panel=new GameObject("Rail section "+i,typeof(MeshFilter),typeof(MeshRenderer));
+                    panel.transform.position=anchor+(end-start)*(.5f*i);
+                    panel.GetComponent<MeshFilter>().sharedMesh=mesh;
+                    panel.GetComponent<MeshRenderer>().sharedMaterials=level.sharedMaterials;
+                    Undo.RegisterCreatedObjectUndo(panel,label);
+                    Undo.SetTransformParent(panel.transform,root.transform,label);
+                }
+                var guard=new GameObject("Side guard",typeof(BoxCollider));
+                guard.transform.position=anchor+(end-start)*.5f+Vector3.up*level.bounds.size.y*.5f;
+                guard.transform.rotation=slope.transform.rotation;
+                guard.GetComponent<BoxCollider>().size=new Vector3(level.bounds.size.x,level.bounds.size.y*run/slope.size.z,slope.size.z);
+                Undo.RegisterCreatedObjectUndo(guard,label);
+                Undo.SetTransformParent(guard.transform,root.transform,label);
+                foreach(var obj in new[]{old,stairs.GetComponentsInChildren<MeshRenderer>()
+                    .Single(r=>r.name=="RailingPost" && Mathf.Abs(r.bounds.center.z-(start.z+end.z)*.5f)<.05f)}){
+                    Undo.RecordObject(obj.gameObject,label);
+                    obj.gameObject.SetActive(false);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(obj.gameObject);
+                }
+                Physics.SyncTransforms();
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                Undo.CollapseUndoOperations(group);
+            }catch{Undo.RevertAllDownToGroup(group);throw;}
+        }
+
+        [MenuItem("Tools/Finduck/Refine guest terrace")]
+        internal static void RefineGuestTerrace(){
+            var scene=SceneManager.GetActiveScene();
+            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity")
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var wing=scene.GetRootGameObjects().Single(g=>g.name=="Beach Villa - Expanded Grounds")
+                .transform.Find("Guest wing - vendor BuildingC/Guest wing - second floor");
+            const string label="Guest terrace - shade and eaves";
+            if(wing.Find(label))return;
+            var tiles=wing.Find("Seaside gallery").GetComponentsInChildren<MeshRenderer>()
+                .Where(r=>r.name.StartsWith("Roof2x2")).ToArray();
+            var roof=tiles.Select(r=>r.bounds).Aggregate((a,b)=>{a.Encapsulate(b);return a;});
+            if(tiles.Length!=18 || Vector3.Distance(roof.center,new Vector3(29,6.9f,22))>.04f)
+                throw new InvalidOperationException("Check guest gallery dimensions.");
+            var teak=AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/MapIsland/SunwashedTeak.mat");
+            var trim=AssetDatabase.LoadAssetAtPath<Material>("Assets/Modern Villa/Materials/mv_dark_metal.mat");
+            var white=tiles[0].sharedMaterial;
+            if(!teak || !trim || !white)throw new InvalidOperationException("Missing guest finishes");
+            Undo.IncrementCurrentGroup();
+            int group=Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(label);
+            try{
+                var root=new GameObject(label);
+                Undo.RegisterCreatedObjectUndo(root,label);
+                Undo.SetTransformParent(root.transform,wing,label);
+                root.transform.position=roof.center;
+                void Beam(string name,Material finish,float x,float y,float z,float w,float h,float d,bool solid=false){
+                    var part=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    part.name=name;
+                    part.transform.position=new Vector3(x,y+h*.5f,z);
+                    part.transform.localScale=new Vector3(w,h,d);
+                    part.GetComponent<MeshRenderer>().sharedMaterial=finish;
+                    if(!solid)UnityEngine.Object.DestroyImmediate(part.GetComponent<BoxCollider>());
+                    Undo.RegisterCreatedObjectUndo(part,label);
+                    Undo.SetTransformParent(part.transform,root.transform,label);
+                }
+                // The deeper seaward eave shelters the balcony. Keep the existing roof intact.
+                float top=roof.max.y, soffit=roof.min.y, deck=soffit-2.5f;
+                Beam("Balcony canopy",white,32.82f,top-.18f,22,1.64f,.18f,12);
+                Beam("Gallery eave",white,25.75f,top-.18f,22,.5f,.18f,12);
+                foreach(float z in new[]{15.75f,28.25f})
+                    Beam("End return",white,29.57f,top-.18f,z,8.14f,.18f,.5f);
+                Beam("Timber soffit",teak,32.75f,soffit,22,1.5f,.12f,12);
+                Beam("Recessed fascia",trim,33.55f,top-.245f,22,.09f,.065f,12);
+                // Extend the gallery frame over the loungers. Posts stay against the rails.
+                foreach(float x in new[]{26.25f,31.75f}){
+                    Beam("Terrace post",white,x,deck,10.65f,.19f,2.5f,.19f,true);
+                    Beam("Side beam",white,x,soffit,13.15f,.19f,.18f,5.7f);
+                }
+                Beam("Shade header",teak,29,soffit-.16f,10.65f,5.31f,.16f,.15f);
+                for(int i=0;i<12;i++)
+                    Beam("Shade blade",teak,29,soffit+.18f,10.55f+i*.43f,5.84f,.115f,.16f);
+                // Vertical timber reveals tie the two blank end piers into the shade structure.
+                foreach(float z in new[]{16.3f,26.3f})
+                    for(int i=0;i<7;i++)
+                        Beam("Pier batten",teak,32.07f,deck,z+i*.23f,.13f,2.5f,.09f);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                Undo.CollapseUndoOperations(group);
+            }catch{Undo.RevertAllDownToGroup(group);throw;}
+        }
+
         [MenuItem("Tools/Finduck/Hotel roof and palm court")]
         internal static void RoofGarden(){
             var scene=SceneManager.GetActiveScene();

@@ -227,7 +227,7 @@ using System.Linq;
         }
         if(mode=="walk-routes"){
             var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-            if(Application.isPlaying || scene.name!="Finduck Terrain Base" || !FinduckTerrainBase.Shifted(scene))
+            if(Application.isPlaying || (scene.name!="Finduck Terrain Base" && scene.name!="Finduck Environment Review") || !FinduckTerrainBase.Shifted(scene))
                 throw new System.InvalidOperationException("Expected shifted terrain.");
             SessionState.SetBool("Finduck.GradeTest",true);
             File.WriteAllText("Library/SandReview.result","OK");
@@ -686,3 +686,4 @@ using System.Linq;
     }catch(System.Exception e){File.WriteAllText("Library/SandReview.result",e.ToString());}
  }
 }
+

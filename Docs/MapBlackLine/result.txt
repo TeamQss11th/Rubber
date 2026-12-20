@@ -1,0 +1,1 @@
+OK: floor follows the extracted black line; northern edge retained; vertices outside boundary <= 0.0037m; area 12106.2 -> 12141.1m2; pool opening and floor collision verified; terrain, coast and rock SHA256 unchanged.

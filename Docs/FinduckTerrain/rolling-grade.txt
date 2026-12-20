@@ -1,0 +1,41 @@
+Before
+Peak (-44.00, 10.01, -43.00)
+Approach 3.84 4.22 5.32 6.37 7.44 8.25 8.92 9.25 9.25
+Front 9.25 9.25 9.25 9.24 9.08 8.59 7.79 6.86 5.84 4.84 3.85 2.89 2.15 1.65 1.50
+Inland 9.25 9.25 8.73 7.77 6.73 5.90 4.98 3.92 3.66 3.42 2.66 2.25 2.08 2.06
+After
+Peak (-42.00, 5.18, -51.00)
+Approach 3.11 3.53 4.09 4.55 4.88 5.07 5.17 5.18 5.17
+Front 5.17 5.09 4.96 4.73 4.50 4.27 4.04 3.80 3.57 3.36 3.16 2.98 2.79 2.58 2.46
+Inland 5.17 5.18 5.16 5.02 4.76 4.37 3.89 3.38 2.90 2.47 2.14 1.99 1.98 2.05
+Villa to headland missing=0 peak=14.3 at (-27.10, -27.07)
+Garden return missing=0 peak=5.7 at (-5.56, 49.13)
+Pool gate missing=0 peak=9.3 at (-38.84, 14.56)
+Beach walk missing=0 peak=4.5 at (40.47, 1.59)
+Sand access missing=0 peak=2.5 at (46.66, 13.00)
+Plaza link missing=0 peak=7.3 at (12.06, 54.19)
+Villa garden entry missing=0 peak=14.2 at (-2.00, 46.06)
+Rear promenade missing=0 peak=7.7 at (-39.60, 34.49)
+Rock lookout missing=0 peak=7.3 at (-20.10, -37.98)
+Garden rise missing=0 peak=4.7 at (-30.00, 54.00)
+(15.00, 7.00) y=1.48
+(15.00, 14.00) y=1.45
+(15.00, 23.00) y=1.48
+(-19.00, 43.00) y=1.67
+(-17.00, 72.00) y=4.02
+play=True scene=Finduck Terrain Base radius=0.28 step=0.3
+Villa to headland finished 79.8m air=0 at=(0.00, 0.00, 0.00) steps=1532 end=(-41.00, 2.08, -7.00)
+Garden return finished 33.0m air=0 at=(0.00, 0.00, 0.00) steps=633 end=(-2.02, 2.79, 50.99)
+Pool gate finished 15.2m air=0 at=(0.00, 0.00, 0.00) steps=291 end=(-28.74, 1.48, 18.00)
+Beach walk finished 75.7m air=0 at=(0.00, 0.00, 0.00) steps=1454 end=(35.05, 1.48, 13.99)
+Sand access finished 10.0m air=0 at=(0.00, 0.00, 0.00) steps=192 end=(49.98, 1.49, 13.00)
+Plaza link finished 18.6m air=0 at=(0.00, 0.00, 0.00) steps=356 end=(15.99, 1.48, 54.00)
+Villa garden entry finished 20.1m air=0 at=(0.00, 0.00, 0.00) steps=384 end=(-2.00, 2.78, 50.97)
+Rear promenade finished 55.0m air=0 at=(0.00, 0.00, 0.00) steps=1055 end=(-28.04, 1.97, 36.00)
+Rock lookout finished 31.7m air=0 at=(0.00, 0.00, 0.00) steps=607 end=(-41.99, 5.24, -51.98)
+Garden rise finished 43.3m air=0 at=(0.00, 0.00, 0.00) steps=832 end=(-13.02, 4.17, 68.95)
+Loop finished 291.2m air=0 at=(0.00, 0.00, 0.00) steps=5591 end=(-4.98, 2.07, -28.57)
+Overlook finished 26.0m air=0 at=(0.00, 0.00, 0.00) steps=499 end=(28.00, 2.74, 83.95)
+West deck finished 44.5m air=0 at=(0.00, 0.00, 0.00) steps=853 end=(-41.99, 5.24, -52.01)
+Hotel ascent finished 7.1m air=0 at=(0.00, 0.00, 0.00) steps=115 end=(-7.00, 8.02, 15.02)
+Lounge finished 11.1m air=0 at=(0.00, 0.00, 0.00) steps=214 end=(-4.00, 8.02, 6.01)

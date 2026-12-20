@@ -1,0 +1,1 @@
+PASS: vertical plug replaced with rounded 1.2m transition sampled from surrounding sand; old surfaces removed under patch; tile top remains 1.45; patch peak=0.4520002.

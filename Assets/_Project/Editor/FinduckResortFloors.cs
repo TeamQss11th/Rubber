@@ -102,6 +102,12 @@ namespace Rubber.EditorTools
             Physics.SyncTransforms();
         }
 
+        internal static Mesh ReviewPaving(FinduckTerrainSettings layout,MeshCollider ground){
+            var floor=new FinduckResortFloors{terrain=ground};
+            floor.Build(layout);
+            return Bake("ReviewWalkFloors",floor.vertices,floor.faces,floor.uv);
+        }
+
         static Mesh Bake(string name,List<Vector3> points,List<int>[] triangles,List<Vector2> tex)
         {
             var path=Folder+name+".asset";

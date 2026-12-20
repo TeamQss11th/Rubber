@@ -1,0 +1,1 @@
+OK: cliff ends capped; beach transition ground filled; tiles inset 2.0m, area 12157.2 -> 11239.5m2; exposed border remains walkable; terrain and coastline SHA256 unchanged.

@@ -1,0 +1,1 @@
+PASS: floor inset 1.5m, up to 3m at projecting end corners; floor level retained; rounded beach ends with continuous slope.

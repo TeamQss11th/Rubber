@@ -1,0 +1,41 @@
+play=True scene=Finduck Terrain Base radius=0.28 step=0.3
+crossing StoneboxMedium Center: (35.00, 1.80, 33.00), Extents: (2.00, 0.35, 0.50)
+crossing GardenChair Center: (30.90, 1.89, 33.10), Extents: (0.42, 0.44, 0.42)
+crossing CoffeePot Center: (28.88, 2.10, 33.00), Extents: (0.16, 0.13, 0.10)
+crossing CouchTableC Center: (29.00, 1.66, 33.00), Extents: (0.52, 0.21, 0.53)
+crossing GardenChair Center: (27.10, 1.89, 33.10), Extents: (0.42, 0.44, 0.42)
+crossing CoffeeCupC Center: (29.18, 2.01, 32.90), Extents: (0.08, 0.05, 0.08)
+crossing TabletA Center: (29.00, 1.93, 33.00), Extents: (0.22, 0.03, 0.18)
+crossing PottedPlantA Center: (26.50, 2.13, 31.50), Extents: (0.60, 0.68, 0.60)
+crossing CouchD_LOD0 Center: (29.00, 1.81, 31.35), Extents: (1.07, 0.36, 0.46)
+crossing CouchD_LOD3 Center: (29.00, 1.81, 31.35), Extents: (1.07, 0.36, 0.46)
+crossing CouchD_LOD2 Center: (29.00, 1.81, 31.35), Extents: (1.07, 0.36, 0.46)
+crossing CouchD_LOD1 Center: (29.00, 1.81, 31.35), Extents: (1.07, 0.36, 0.46)
+Villa to headland finished 80.1m air=0 at=(0.00, 0.00, 0.00) steps=1532 end=(-41.00, 2.08, -7.00)
+Garden return finished 33.0m air=0 at=(0.00, 0.00, 0.00) steps=633 end=(-2.02, 2.79, 50.99)
+Pool gate finished 15.2m air=0 at=(0.00, 0.00, 0.00) steps=291 end=(-28.74, 1.48, 18.00)
+Beach walk finished 75.7m air=0 at=(0.00, 0.00, 0.00) steps=1454 end=(35.05, 1.48, 13.99)
+Sand access finished 10.0m air=0 at=(0.00, 0.00, 0.00) steps=192 end=(49.98, 1.49, 13.00)
+Plaza link finished 18.6m air=0 at=(0.00, 0.00, 0.00) steps=356 end=(15.99, 1.48, 54.00)
+Villa garden entry finished 20.1m air=0 at=(0.00, 0.00, 0.00) steps=384 end=(-2.00, 2.78, 50.97)
+Rear promenade finished 55.0m air=0 at=(0.00, 0.00, 0.00) steps=1055 end=(-28.04, 1.97, 36.00)
+Rock lookout finished 27.2m air=0 at=(0.00, 0.00, 0.00) steps=521 end=(-32.99, 6.64, -55.99)
+Garden rise finished 43.3m air=0 at=(0.00, 0.00, 0.00) steps=832 end=(-13.02, 4.17, 68.95)
+Loop finished 291.5m air=0 at=(0.00, 0.00, 0.00) steps=5591 end=(-4.98, 2.42, -28.57)
+Overlook finished 26.0m air=0 at=(0.00, 0.00, 0.00) steps=499 end=(28.00, 2.74, 83.95)
+Villa to headland missing=0 peak=13.8 at (-30.71, -21.18)
+Garden return missing=0 peak=5.7 at (-5.56, 49.13)
+Pool gate missing=0 peak=9.3 at (-38.84, 14.56)
+Beach walk missing=0 peak=5.0 at (0.25, -27.88)
+Sand access missing=0 peak=2.5 at (46.66, 13.00)
+Plaza link missing=0 peak=7.3 at (12.06, 54.19)
+Villa garden entry missing=0 peak=14.2 at (-2.00, 46.06)
+Rear promenade missing=0 peak=7.7 at (-39.60, 34.49)
+Rock lookout missing=0 peak=7.8 at (-22.00, -44.00)
+Garden rise missing=0 peak=4.7 at (-30.00, 54.00)
+(15.00, 7.00) y=1.48
+(15.00, 14.00) y=1.45
+(15.00, 23.00) y=1.48
+(-19.00, 43.00) y=1.67
+(-17.00, 72.00) y=4.02
+same=True original=21603 baseline=21603 changed=21603 moved=3455 central=0 max=0.9999523 crest=11.33112

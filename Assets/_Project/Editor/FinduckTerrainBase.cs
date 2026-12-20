@@ -470,9 +470,125 @@ namespace Rubber.EditorTools
                 collider.sharedMesh=null;
                 collider.sharedMesh=saved;
                 EditorUtility.SetDirty(saved);
-                if(Shifted(scene))FinduckResortFloors.Update(scene,settings,collider);
+                if(Shifted(scene)){
+                    if(settings.resortFloors)LevelWalks(settings,collider);
+                    FinduckResortFloors.Update(scene,settings,collider);
+                }
                 SceneView.RepaintAll();
             }finally{UnityEngine.Object.DestroyImmediate(mesh);}
+        }
+
+        // Cut a level bed after the last rock and shoreline edits, before laying paving.
+        // Join each branch at the elevation of its parent walk.
+        static void LevelWalks(FinduckTerrainSettings settings,MeshCollider ground){
+            var mesh=ground.sharedMesh;
+            var vertices=mesh.vertices;
+            var normals=mesh.normals;
+            var changed=new HashSet<int>();
+            var beds=new List<(Vector2 a,Vector2 d,float r0,float r1,float y0,float y1)>();
+            (float edge,float height) Project(Vector2 p){
+                float best=10,y=0;
+                foreach(var s in beds){
+                    float t=Mathf.Clamp01(Vector2.Dot(p-s.a,s.d)/Mathf.Max(.00001f,s.d.sqrMagnitude));
+                    float edge=(p-s.a-t*s.d).magnitude-Mathf.Lerp(s.r0,s.r1,t);
+                    if(edge>=best)continue;
+                    best=edge;
+                    y=Mathf.Lerp(s.y0,s.y1,t);
+                }
+                return (best,y);
+            }
+            float Height(Vector2 p){
+                if(TerraceDistance(p,settings.terrace)<=0)return 1.45f;
+                var bed=Project(p);
+                if(bed.edge<.5f)return bed.height;
+                if(!ground.Raycast(new Ray(new Vector3(p.x,20,p.y),Vector3.down),out var hit,25))
+                    throw new InvalidOperationException("No path surface at "+p);
+                return hit.point.y;
+            }
+            foreach(var route in settings.routes.Where(r=>r.enabled && r.name!="Sand access")
+                .OrderBy(r=>r.name=="Pool gate" || r.name=="Rock lookout" || r.name=="Garden rise")){
+                var line=Curve(route.points);
+                var radius=WalkRadii(route,line.Count);
+                var chain=new float[line.Count];
+                for(int i=1;i<line.Count;i++)chain[i]=chain[i-1]+Vector2.Distance(line[i],line[i-1]);
+                // Split the long walks at the lookout and pool junctions. Hold
+                // junctions flat, then ease into a constant longitudinal grade.
+                var stops=new List<int>{0};
+                for(int i=10;i<line.Count-1;i+=10)
+                    if(settings.routes.Any(r=>r.enabled && r!=route &&
+                        (r.points[0]==line[i] || r.points.Last()==line[i])))stops.Add(i);
+                stops.Add(line.Count-1);
+                var elevations=stops.Select(i=>Height(line[i])).ToArray();
+                for(int k=1;k<stops.Count;k++){
+                    int a=stops[k-1],b=stops[k];
+                    float run=chain[b]-chain[a];
+                    // Reach the monument apron before the front edge of its plinth.
+                    if(route.name=="Rock lookout" && b==line.Count-1)
+                        run-=Mathf.Min(13f,run*.45f);
+                    float ease=Mathf.Min(5,run*.25f);
+                    float Grade(int i){
+                        float x=Mathf.Min(run,chain[i]-chain[a]);
+                        float t=x<ease ? x*x/(2*ease) : x>run-ease ?
+                            run-ease-(run-x)*(run-x)/(2*ease) : x-ease*.5f;
+                        return Mathf.Lerp(elevations[k-1],elevations[k],t/(run-ease));
+                    }
+                    for(int i=a;i<b;i++)
+                        beds.Add((line[i],line[i+1]-line[i],radius[i],radius[i+1],Grade(i),Grade(i+1)));
+                }
+            }
+            for(int i=0;i<vertices.Length;i++){
+                var v=vertices[i];
+                var p=new Vector2(v.x,v.z);
+                var bed=Project(p);
+                if(bed.edge>=4 || v.y<1 || TerraceDistance(p,settings.terrace)<=0)continue;
+                float weight=1-Mathf.SmoothStep(0,1,(bed.edge-.65f)/3.35f);
+                float y=Mathf.Lerp(v.y,bed.height,weight);
+                if(Mathf.Abs(y-v.y)<.00001f)continue;
+                vertices[i].y=y;
+                changed.Add(i);
+            }
+            mesh.vertices=vertices;
+            mesh.RecalculateNormals();
+            var fresh=mesh.normals;
+            foreach(int i in changed)normals[i]=fresh[i];
+            mesh.normals=normals;
+            mesh.RecalculateBounds();
+            ground.sharedMesh=null;
+            ground.sharedMesh=mesh;
+            EditorUtility.SetDirty(mesh);
+        }
+
+        [MenuItem("Tools/Finduck/Level Review Walks")]
+        internal static void LevelReview(){
+            var scene=SceneManager.GetActiveScene();
+            if(scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity" || Application.isPlaying)
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var roots=scene.GetRootGameObjects();
+            var ground=roots.Single(g=>g.name=="Island terrain - lawns, rock and promenade");
+            var floor=roots.Single(g=>g.name=="Villa terraces - limestone and timber").GetComponent<MeshFilter>();
+            var filter=ground.GetComponent<MeshFilter>();
+            var collider=ground.GetComponent<MeshCollider>();
+            var layout=FinduckTerrainSettings.Load();
+            var source=AssetDatabase.LoadAssetAtPath<Mesh>(Art+"SetbackSurface.asset");
+            const string target=Art+"ReviewWalkSurface.asset";
+            var copy=AssetDatabase.LoadAssetAtPath<Mesh>(target);
+            if(!source || filter.sharedMesh!=collider.sharedMesh ||
+                (filter.sharedMesh!=source && filter.sharedMesh!=copy))
+                throw new InvalidOperationException("Unexpected review surface.");
+            Undo.RegisterCompleteObjectUndo(new UnityEngine.Object[]{filter,collider,floor},"Level review paths");
+            if(!copy){
+                copy=UnityEngine.Object.Instantiate(source);
+                AssetDatabase.CreateAsset(copy,target);
+            }else{
+                Undo.RegisterCompleteObjectUndo(copy,"Level review paths");
+                EditorUtility.CopySerialized(source,copy);
+            }
+            filter.sharedMesh=collider.sharedMesh=copy;
+            LevelWalks(layout,collider);
+            AssetDatabase.SaveAssetIfDirty(copy);
+            floor.sharedMesh=FinduckResortFloors.ReviewPaving(layout,collider);
+            EditorSceneManager.MarkSceneDirty(scene);
+            SceneView.RepaintAll();
         }
 
         internal static Mesh Surface(Scene scene,FinduckTerrainSettings settings=null){

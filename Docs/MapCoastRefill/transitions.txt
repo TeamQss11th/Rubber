@@ -1,0 +1,1 @@
+PASS: 191 collar cells replace existing ground/caps; shared vertices; blend width 1.6m; tile heights unchanged.
