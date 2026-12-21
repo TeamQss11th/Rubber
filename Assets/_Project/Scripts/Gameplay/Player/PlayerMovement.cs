@@ -5,6 +5,9 @@ namespace Rubber.Gameplay.Player
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
     public sealed class PlayerMovement : MonoBehaviour
     {
+        private const RigidbodyConstraints RestingConstraints = RigidbodyConstraints.FreezeRotation |
+            RigidbodyConstraints.FreezePositionX | RigidbodyConstraints.FreezePositionZ;
+
         [SerializeField] private Transform view;
         [SerializeField] private PlayerStats stats;
         private Rigidbody body;
@@ -13,6 +16,7 @@ namespace Rubber.Gameplay.Player
         private Vector2 moveInput;
         private bool jumpRequested;
         private float coyoteTimeRemaining;
+        private float stepDownDelay;
         private Vector3 spawnPosition;
         public bool IsGrounded { get; private set; }
 
@@ -50,12 +54,15 @@ namespace Rubber.Gameplay.Player
 
         private void FixedUpdate()
         {
+            stepDownDelay = Mathf.Max(0f, stepDownDelay - Time.fixedDeltaTime);
+            bool hasMoveInput = moveInput.sqrMagnitude > .001f;
             Vector3 bottom = body.position + capsule.center - Vector3.up * (capsule.height * 0.5f - capsule.radius);
             IsGrounded = body.linearVelocity.y <= 0.1f &&
-                Physics.SphereCast(bottom + Vector3.up * 0.05f, capsule.radius * 0.9f,
+                Physics.SphereCast(bottom + Vector3.up * 0.05f, capsule.radius * 0.95f,
                     Vector3.down, out RaycastHit ground, 0.13f, stats.GroundMask, QueryTriggerInteraction.Ignore) &&
                 Vector3.Angle(ground.normal, Vector3.up) <= stats.MaxSlopeAngle;
-            if (!jumpRequested && body.linearVelocity.y <= .1f && (IsGrounded || coyoteTimeRemaining > 0f))
+            if (hasMoveInput && stepDownDelay <= 0f && !jumpRequested && body.linearVelocity.y <= .1f &&
+                (IsGrounded || coyoteTimeRemaining > 0f))
                 IsGrounded |= TryStepDown();
             if (IsGrounded)
                 coyoteTimeRemaining = stats.CoyoteTime;
@@ -77,6 +84,11 @@ namespace Rubber.Gameplay.Player
             Vector3 velocity = horizontalVelocity;
             velocity.y = body.linearVelocity.y;
             bool jumping = jumpRequested && (IsGrounded || coyoteTimeRemaining > 0f);
+            // Contacts on the rounded foot can impart horizontal motion after velocity is set.
+            var constraints = !hasMoveInput && !jumping && (IsGrounded || coyoteTimeRemaining > 0f)
+                ? RestingConstraints
+                : RigidbodyConstraints.FreezeRotation;
+            if (body.constraints != constraints) body.constraints = constraints;
             if (jumping)
             {
                 // Stronger upward gravity shortens the ascent. Increase the launch speed by the
@@ -96,44 +108,86 @@ namespace Rubber.Gameplay.Player
             }
             jumpRequested = false;
             body.linearVelocity = velocity;
-            if ((IsGrounded || coyoteTimeRemaining > 0f) && !jumping && velocity.y <= .1f && direction.sqrMagnitude > 0.001f)
-                TryStep(direction.normalized);
+            if ((IsGrounded || coyoteTimeRemaining > 0f) && !jumping && velocity.y <= .1f &&
+                direction.sqrMagnitude > 0.001f && horizontalVelocity.sqrMagnitude > 0.001f)
+                TryStep(horizontalVelocity * Time.fixedDeltaTime);
 
             if (body.position.y < -15f)
             {
                 body.position = spawnPosition;
                 body.linearVelocity = Vector3.zero;
+                stepDownDelay = 0f;
                 ClearInput();
                 if (playerCamera) playerCamera.ResetStepSmoothing();
             }
         }
 
-        private void TryStep(Vector3 direction)
+        private void TryStep(Vector3 travel)
         {
-            Vector3 foot = body.position + capsule.center - Vector3.up * capsule.height * 0.5f;
-            float reach = capsule.radius + stats.MoveSpeed * Time.fixedDeltaTime + 0.08f;
-            if (!Physics.Raycast(foot + Vector3.up * 0.05f, direction, reach,
-                    stats.GroundMask, QueryTriggerInteraction.Ignore))
-                return;
-            Vector3 probe = foot + direction * reach + Vector3.up * (stats.StepHeight + 0.05f);
-            if (!Physics.Raycast(probe, Vector3.down, out RaycastHit top, stats.StepHeight,
-                    stats.GroundMask, QueryTriggerInteraction.Ignore) || top.rigidbody != null ||
-                Vector3.Angle(top.normal, Vector3.up) > stats.MaxSlopeAngle)
-                return;
-            float rise = top.point.y - foot.y + 0.015f;
-            if (rise <= 0.02f || rise > stats.StepHeight + 0.02f) return;
-            Vector3 offset = Vector3.up * rise + direction * stats.MoveSpeed * Time.fixedDeltaTime;
+            Vector3 center = body.position + capsule.center;
+            Vector3 foot = center - Vector3.up * (capsule.height * .5f);
+            Vector3 side = Vector3.Cross(Vector3.up, travel.normalized) * (capsule.radius * .7f);
+            float sideReach = Mathf.Sqrt(capsule.radius * capsule.radius - side.sqrMagnitude);
+
+            // When moving diagonally, a riser can catch the side of the capsule
+            // before it crosses the center ray.
+            if (TryStepFromProbe(foot, travel, capsule.radius)) return;
+            if (TryStepFromProbe(foot + side, travel, sideReach)) return;
+            TryStepFromProbe(foot - side, travel, sideReach);
+        }
+
+        private bool TryStepFromProbe(Vector3 foot, Vector3 travel, float footprintReach)
+        {
+            float distance = travel.magnitude;
+            Vector3 direction = travel / distance;
+            float reach = footprintReach + distance;
+            const float riserProbeHeight = .01f;
+            if (!Physics.Raycast(foot + Vector3.up * riserProbeHeight, direction, out RaycastHit riser, reach,
+                    stats.GroundMask, QueryTriggerInteraction.Ignore) ||
+                Vector3.Angle(riser.normal, Vector3.up) <= stats.MaxSlopeAngle)
+                return false;
             Vector3 center = body.position + capsule.center;
             Vector3 lower = center - Vector3.up * (capsule.height * 0.5f - capsule.radius);
             Vector3 upper = center + Vector3.up * (capsule.height * 0.5f - capsule.radius);
-            if (Physics.CapsuleCast(lower, upper, capsule.radius * 0.95f, Vector3.up, rise,
-                    stats.GroundMask, QueryTriggerInteraction.Ignore)) return;
-            if (Physics.CheckCapsule(lower + offset, upper + offset, capsule.radius * 0.95f,
-                    stats.GroundMask, QueryTriggerInteraction.Ignore)) return;
-            body.position += offset;
-            var velocity = body.linearVelocity; velocity.y = 0f; body.linearVelocity = velocity;
-            IsGrounded = true;
-            if (playerCamera) playerCamera.SmoothStep(rise);
+            float radius = capsule.radius * .95f;
+            const float probeClearance = .05f;
+            float probeHeight = stats.StepHeight + probeClearance;
+            // A short tread can end inside the capsule's path. Try the near edge first,
+            // then check farther into the footprint if that lift does not clear the next riser.
+            float near = riser.distance + .015f;
+            float far = Mathf.Max(near, reach + .015f);
+            for (int sample = 0; sample < 3; sample++)
+            {
+                Vector3 probe = foot + direction * Mathf.Lerp(near, far, sample * .5f) + Vector3.up * probeHeight;
+                if (!Physics.Raycast(probe, Vector3.down, out RaycastHit top, probeHeight,
+                        stats.GroundMask, QueryTriggerInteraction.Ignore) || top.rigidbody != null ||
+                    Vector3.Angle(top.normal, Vector3.up) > stats.MaxSlopeAngle)
+                    continue;
+
+                float treadHeight = top.point.y - foot.y;
+                if (treadHeight <= .005f || treadHeight > stats.StepHeight) continue;
+                float rise = treadHeight + .015f;
+                Vector3 lift = Vector3.up * rise;
+                if (Physics.CapsuleCast(lower, upper, radius, Vector3.up, rise,
+                        stats.GroundMask, QueryTriggerInteraction.Ignore) ||
+                    Physics.CapsuleCast(lower + lift, upper + lift, radius, direction, distance,
+                        stats.GroundMask, QueryTriggerInteraction.Ignore) ||
+                    Physics.CheckCapsule(lower + lift + travel, upper + lift + travel, radius,
+                        stats.GroundMask, QueryTriggerInteraction.Ignore))
+                    continue;
+
+                // The Rigidbody advances by travel during the physics tick.
+                body.position += lift;
+                var velocity = body.linearVelocity;
+                velocity.y = 0f;
+                body.linearVelocity = velocity;
+                IsGrounded = true;
+                coyoteTimeRemaining = stats.CoyoteTime;
+                stepDownDelay = .06f;
+                if (playerCamera) playerCamera.SmoothStep(rise);
+                return true;
+            }
+            return false;
         }
 
         private bool TryStepDown()
@@ -156,6 +210,11 @@ namespace Rubber.Gameplay.Player
             return true;
         }
 
-        private void OnDisable() => ClearInput();
+        private void OnDisable()
+        {
+            ClearInput();
+            if (body && body.constraints == RestingConstraints)
+                body.constraints = RigidbodyConstraints.FreezeRotation;
+        }
     }
 }
