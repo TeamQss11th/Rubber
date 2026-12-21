@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 
 namespace Rubber.EditorTools
 {
-    internal static class FinduckVillaInterior
+    internal static partial class FinduckVillaInterior
     {
         const string ScenePath = "Assets/_Project/Scenes/Test/Finduck Environment Review.unity";
         const string Prefabs = "Assets/Modern Villa/Prefabs/";
@@ -97,6 +97,67 @@ namespace Rubber.EditorTools
 
             // The existing third-floor sea lounge, coffee setting and roof garden already
             // have their own furniture. The hall and stair approaches need no floor props.
+        }
+
+        [InitializeOnLoadMethod]
+        static void CheckTerraceRequest()
+        {
+            const string request = "Library/GuestTerrace.request";
+            if (!System.IO.File.Exists(request)) return;
+            EditorApplication.delayCall += () =>
+            {
+                if (!CanApply()) return;
+                System.IO.File.Delete(request);
+                FurnishTerrace();
+            };
+        }
+
+        [MenuItem("Tools/Finduck/Furnish guest sun terrace")]
+        static void FurnishTerrace()
+        {
+            if (!CanApply()) return;
+            var scene = SceneManager.GetActiveScene();
+            var upper = Require(Root(scene, "Beach Villa - Expanded Grounds"),
+                "Guest wing - vendor BuildingC/Guest wing - second floor");
+            const string name = "02 - Pergola reading and sun deck";
+            if (upper.Find(name)) return;
+            bool save = !scene.isDirty;
+            var existing = upper.parent.GetComponentsInChildren<MeshRenderer>()
+                .Where(r => r.bounds.Intersects(new Bounds(new Vector3(29, 5, 12), new Vector3(7, 2, 9)))).ToArray();
+            var tiles = existing.Where(r => r.name.StartsWith("Roof2x2")).ToArray();
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(name);
+            try
+            {
+                var room = Group(upper, name);
+                Bounds Put(string asset, float x, float z, float yaw, float span) =>
+                    OnFloor(room, asset, x, z, yaw, span, 4.25f,
+                        Rect.MinMaxRect(26.32f, 8.32f, 31.68f, 15.6f), tiles, existing);
+
+                Put("furniture/CouchD", 27.22f, 13.55f, 90, 2.2f);
+                var table = Put("furniture/CouchTableB", 28.22f, 13.42f, 0, .73f);
+                if (!existing.Any(r => r.name.StartsWith("Lounger", StringComparison.OrdinalIgnoreCase)))
+                {
+                    Put("furniture/Lounger", 28.7f, 10.12f, 4, 2.14f);
+                    Put("furniture/Lounger", 30.63f, 10.34f, -7, 2.08f);
+                }
+                Put("Props/LanternB", 26.9f, 12.05f, 18, .33f);
+                Put("Props/LanternC", 31.3f, 12.95f, -12, .24f);
+                OnTable(room, "Props/BookF", table, -.11f, .04f, -13, .22f, existing);
+                OnTable(room, "Props/Glas", table, .13f, -.06f, 0, .08f, existing);
+                Undo.FlushUndoRecordObjects();
+                Undo.CollapseUndoOperations(group);
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (save && !EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException("Guest terrace save failed.");
+                Debug.Log($"Guest terrace furnished: {room.childCount} prefabs, saved={!scene.isDirty}");
+            }
+            catch
+            {
+                Undo.RevertAllDownToGroup(group);
+                throw;
+            }
         }
 
         static void FurnishGuest(Transform guest, MeshRenderer[] existing)
