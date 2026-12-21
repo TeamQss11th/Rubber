@@ -100,7 +100,6 @@ namespace Rubber.Gameplay.Interaction.Rendering
                     passData.material = material;
                     passData.renderers = renderers;
                     builder.SetRenderAttachment(mask, 0, AccessFlags.Write);
-                    builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.Read);
                     builder.SetGlobalTextureAfterPass(mask, ShaderIds.MaskTexture);
                     builder.SetRenderFunc(static (MaskPassData data, RasterGraphContext context) =>
                     {
@@ -121,7 +120,9 @@ namespace Rubber.Gameplay.Interaction.Rendering
                 destinationDescriptor.clearBuffer = false;
                 TextureHandle destination = renderGraph.CreateTexture(destinationDescriptor);
                 var parameters = new RenderGraphUtils.BlitMaterialParameters(source, destination, material, 1);
-                renderGraph.AddBlitPass(parameters, "Interaction Outline Composite");
+                using (var builder = renderGraph.AddBlitPass(parameters, "Interaction Outline Composite",
+                           returnBuilder: true))
+                    builder.UseGlobalTexture(ShaderIds.MaskTexture);
                 resources.cameraColor = destination;
             }
         }
