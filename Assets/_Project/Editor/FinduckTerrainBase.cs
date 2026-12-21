@@ -395,7 +395,7 @@ namespace Rubber.EditorTools
             water.sharedMesh=basin;
             var renderer=pool.GetComponent<MeshRenderer>();
             if(!renderer)renderer=pool.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/VillaEstate/Pool water prototype.mat");
+            renderer.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/PoolPrototype/PoolWater.mat");
             renderer.shadowCastingMode=ShadowCastingMode.Off;
             Physics.SyncTransforms();
         }
