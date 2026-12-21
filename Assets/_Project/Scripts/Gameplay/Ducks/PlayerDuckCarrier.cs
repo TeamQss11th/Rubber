@@ -10,6 +10,7 @@ namespace Rubber.Gameplay.Ducks
         [SerializeField] private Vector3 heldLocalPosition = new(0.35f, -0.3f, 0.9f);
         [SerializeField] private Vector3 heldLocalEulerAngles = new(0f, 180f, 0f);
         [SerializeField, Min(0.5f)] private float dropDistance = 1.2f;
+        [SerializeField, Range(0f, 75f)] private float fixedDropDistancePitch = 30f;
         [SerializeField] private LayerMask dropSurfaceLayers = Physics.DefaultRaycastLayers;
 
         private Transform holdAnchor;
@@ -69,27 +70,29 @@ namespace Rubber.Gameplay.Ducks
         {
             if (!isActiveAndEnabled || !heldDuck) return false;
 
-            Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
-            if (forward.sqrMagnitude < 0.001f)
-                forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
-            forward.Normalize();
+            Vector3 forward = view.forward;
 
-            float placementDistance = dropDistance;
-            Vector3 castOrigin = view.position - Vector3.up * 0.35f;
+            float horizontalFraction = Vector3.ProjectOnPlane(forward, Vector3.up).magnitude;
+            float minimumHorizontalFraction = Mathf.Cos(fixedDropDistancePitch * Mathf.Deg2Rad);
+            // Keep the horizontal reach fixed until the maximum distance along the view ray is reached.
+            float placementDistance = dropDistance / Mathf.Max(horizontalFraction, minimumHorizontalFraction);
+            Vector3 castOrigin = view.position;
             if (Physics.SphereCast(castOrigin, 0.2f, forward, out RaycastHit obstruction,
-                    dropDistance, dropSurfaceLayers, QueryTriggerInteraction.Ignore))
+                    placementDistance, dropSurfaceLayers, QueryTriggerInteraction.Ignore))
             {
                 placementDistance = obstruction.distance - 0.1f;
                 if (placementDistance < 0.6f) return false;
             }
 
-            Vector3 dropPosition = transform.position + forward * placementDistance;
-            dropPosition.y = view.position.y - 0.35f;
+            Vector3 dropPosition = castOrigin + forward * placementDistance;
+            Vector3 towardPlayer = Vector3.ProjectOnPlane(transform.position - dropPosition, Vector3.up);
+            if (towardPlayer.sqrMagnitude < 0.001f)
+                towardPlayer = Vector3.Cross(Vector3.up, view.right);
 
             RubberDuckInteractable duck = heldDuck;
             heldDuck = null;
             heldTraitController = null;
-            duck.ReleaseAt(dropPosition, Quaternion.LookRotation(forward, Vector3.up));
+            duck.ReleaseAt(dropPosition, Quaternion.LookRotation(towardPlayer, Vector3.up));
             return true;
         }
 
