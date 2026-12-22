@@ -219,12 +219,24 @@ namespace Rubber.Gameplay.Player.Editor
                 Tick(55);
                 Assert(traitProbe.IntervalCount >= 1,
                     "Trait controller invokes interval traits over time");
-                camera.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                camera.transform.localRotation = Quaternion.Euler(25f, 90f, 0f);
                 Assert(!detector.TryInteract(out bool emptyTarget) && !emptyTarget &&
                     carrier.TryDrop() && !carrier.IsHoldingDuck &&
                     !firstDuck.IsHeld && firstDuck.GetComponent<Collider>().enabled &&
                     firstDuckObject.transform.position.x > body.position.x,
                     "Empty-space interaction drops the duck in front of the player");
+                Vector3 releaseOffset = firstDuckObject.transform.position - camera.transform.position;
+                float horizontalReach = new SerializedObject(carrier).FindProperty("dropDistance").floatValue;
+                float moderateReach = Vector3.ProjectOnPlane(releaseOffset, Vector3.up).magnitude;
+                Vector3 towardPlayer = Vector3.ProjectOnPlane(
+                    body.position - firstDuckObject.transform.position, Vector3.up).normalized;
+                Assert(releaseOffset.y < 0f && Vector3.Dot(releaseOffset.normalized, camera.transform.forward) > .99f,
+                    "Drop follows the camera pitch");
+                Assert(Mathf.Abs(moderateReach - horizontalReach) < .01f,
+                    "Moderate pitch changes release height while keeping horizontal reach");
+                Assert(Vector3.Dot(firstDuckObject.transform.forward, towardPlayer) > .99f &&
+                    Vector3.Dot(firstDuckObject.transform.up, Vector3.up) > .99f,
+                    "Released duck stands upright facing the player");
                 float releaseHeight = firstDuckObject.transform.position.y;
                 Tick(12);
                 Assert(firstDuckObject.transform.position.y < releaseHeight - 0.1f,
@@ -251,7 +263,12 @@ namespace Rubber.Gameplay.Player.Editor
                     "Return HUD receives the collection progress event");
                 Assert(firstDuck.TryInteract(motor.gameObject) && carrier.HeldDuck == firstDuck,
                     "A returned duck remains otherwise interactable");
+                camera.transform.localRotation = Quaternion.Euler(50f, 90f, 0f);
                 Assert(carrier.TryDrop(), "Returned duck can still be dropped normally");
+                Vector3 steepOffset = firstDuckObject.transform.position - camera.transform.position;
+                Assert(Vector3.ProjectOnPlane(steepOffset, Vector3.up).magnitude < moderateReach - .01f &&
+                    steepOffset.y < releaseOffset.y,
+                    "Steep downward pitch shortens horizontal reach while lowering the release point");
                 int completionEventCount = 0;
                 returnRegistry.AllDucksReturned += OnAllDucksReturned;
                 void OnAllDucksReturned() => completionEventCount++;

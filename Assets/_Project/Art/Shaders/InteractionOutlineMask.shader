@@ -9,7 +9,7 @@ Shader "Hidden/Rubber/Interaction Outline Mask"
             Name "InteractionMask"
             Cull Back
             ZWrite Off
-            ZTest LEqual
+            ZTest Always
             ColorMask R
 
             HLSLPROGRAM
@@ -45,26 +45,30 @@ Shader "Hidden/Rubber/Interaction Outline Mask"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
             TEXTURE2D_X(_InteractionOutlineMask);
-            SAMPLER(sampler_InteractionOutlineMask);
             half4 _OutlineColor;
             float _OutlineWidthPixels;
 
             half SampleMask(float2 uv)
             {
-                return SAMPLE_TEXTURE2D_X(_InteractionOutlineMask, sampler_InteractionOutlineMask, uv).r;
+                return SAMPLE_TEXTURE2D_X(_InteractionOutlineMask, sampler_LinearClamp, uv).r;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.texcoord;
-                float2 outlineRadius = rcp(_ScreenParams.xy) * _OutlineWidthPixels;
+                half4 sceneColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 half center = SampleMask(uv);
+                if (center >= 1.0)
+                    return sceneColor;
+
+                float2 outlineRadius = rcp(_ScaledScreenParams.xy) * _OutlineWidthPixels;
                 half expanded = 0;
+                // Denser circular sampling keeps convex corners round at the default width.
                 bool wideOutline = _OutlineWidthPixels > 8.0;
-                int outerSamples = wideOutline ? 32 : 8;
+                int outerSamples = wideOutline ? 48 : 24;
                 float2 outerRotation = wideOutline
-                    ? float2(0.98078528, 0.19509032)
-                    : float2(0.70710678, 0.70710678);
+                    ? float2(0.99144486, 0.13052619)
+                    : float2(0.96592583, 0.25881905);
                 float2 direction = float2(1, 0);
                 [loop]
                 for (int i = 0; i < outerSamples; i++)
@@ -87,7 +91,6 @@ Shader "Hidden/Rubber/Interaction Outline Mask"
                 }
 
                 half edge = saturate(expanded - center);
-                half4 sceneColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 sceneColor.rgb = lerp(sceneColor.rgb, _OutlineColor.rgb, edge * _OutlineColor.a);
                 return sceneColor;
             }

@@ -13,6 +13,7 @@ namespace Rubber.Gameplay.Player
         private Vector3 cameraLocalPosition;
         private float stepOffset;
         private float stepOffsetVelocity;
+        private float activeStepSmoothTime;
         public void Configure(Transform pivot) => cameraPivot = pivot;
 
         private void Awake()
@@ -34,6 +35,9 @@ namespace Rubber.Gameplay.Player
         {
             if (!cameraPivot || Mathf.Abs(height) < .001f) return;
             stepOffset = Mathf.Clamp(stepOffset - height, -.4f, .4f);
+            // Small changes settle quickly. Taller treads ease in over a longer interval.
+            activeStepSmoothTime = stepSmoothTime * Mathf.Lerp(.6f, 1.4f,
+                Mathf.InverseLerp(.02f, .30f, Mathf.Abs(height)));
             cameraPivot.localPosition = cameraLocalPosition + Vector3.up * stepOffset;
         }
 
@@ -48,7 +52,7 @@ namespace Rubber.Gameplay.Player
         {
             if (!cameraPivot || stepOffset == 0f) return;
             stepOffset = Mathf.SmoothDamp(stepOffset, 0f, ref stepOffsetVelocity,
-                stepSmoothTime, Mathf.Infinity, Time.deltaTime);
+                activeStepSmoothTime, Mathf.Infinity, Time.deltaTime);
             if (Mathf.Abs(stepOffset) < 0.001f)
             {
                 stepOffset = 0f;
