@@ -1,0 +1,1 @@
+PASS: 3317 ground boundary vertices; maximum height mismatch=0.000000m; tile height error=0.000000m; ground MeshCollider enabled=True.

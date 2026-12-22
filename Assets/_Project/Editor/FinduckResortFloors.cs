@@ -19,6 +19,66 @@ namespace Rubber.EditorTools
         readonly List<int> collision=new();
         MeshCollider terrain;
 
+        [MenuItem("Tools/Finduck/Level beach deck and add steps")]
+        static void BuildBeachSteps()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (scene.path != "Assets/_Project/Scenes/Test/JunMo2.unity" || Application.isPlaying) return;
+            var terrace = scene.GetRootGameObjects().Single(g => g.name == Label);
+            var floor = new FinduckResortFloors();
+            const float start = 66f, tread = .4f, bottom = 1.49f, landing = 78f;
+            const int steps = 8;
+            var deck = terrace.GetComponent<MeshCollider>();
+            if (!deck.Raycast(new Ray(new Vector3(28, 10, 82), Vector3.down), out var hit, 15))
+                throw new InvalidOperationException("Missing beach bar deck");
+            float height = hit.point.y + .012f;
+            float rise = (height - bottom) / steps;
+            float last = start + (steps - 1) * tread;
+            for (int i = 0; i < steps; i++)
+            {
+                float z = start + i * tread;
+                float y = bottom + rise * (i + 1);
+                float depth = i == steps - 1 ? landing - last : tread;
+                floor.Panel(22.55f, z, 10.9f, depth, y, y, 0, true);
+                foreach (float x in new[] { 22f, 33.45f })
+                    floor.Panel(x, z, .55f, depth, y, y, 1, true);
+            }
+            // Use a continuous walking surface so the camera glides over the stair noses.
+            floor.top.Clear();
+            floor.collision.Clear();
+            foreach (var edge in new[] { (start, bottom), (start + tread * steps, height), (landing, height) })
+            {
+                floor.top.Add(new Vector3(22, edge.Item2 - .012f, edge.Item1));
+                floor.top.Add(new Vector3(34, edge.Item2 - .012f, edge.Item1));
+            }
+            floor.collision.AddRange(new[] { 0,2,3, 0,3,1, 2,4,5, 2,5,3 });
+            const string name = "Beach bar - level deck and steps";
+            var existing = terrace.transform.Find(name);
+            var go = existing ? existing.gameObject : new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+            if (!existing)
+            {
+                go.transform.SetParent(terrace.transform, false);
+                Undo.RegisterCreatedObjectUndo(go, name);
+            }
+            go.GetComponent<MeshRenderer>().sharedMaterials = terrace.GetComponent<MeshRenderer>().sharedMaterials;
+            go.GetComponent<MeshFilter>().sharedMesh = Bake("BeachBarSteps", floor.vertices, floor.faces, floor.uv);
+            var walk = go.GetComponent<MeshCollider>();
+            walk.sharedMesh = Bake("BeachBarStepsWalk", floor.top, new[] { floor.collision }, null);
+            Physics.SyncTransforms();
+            foreach (float x in new[] { 22.3f, 28f, 33.7f })
+            for (int i = 0; i <= 120; i++)
+            {
+                float z = start + .001f + i * .0999f;
+                float expected = Mathf.Lerp(bottom, height, (z - start) / (steps * tread)) - .012f;
+                if (!walk.Raycast(new Ray(new Vector3(x, 10, z), Vector3.down), out var point, 15)
+                    || Mathf.Abs(point.point.y - expected) > .002f)
+                    throw new InvalidOperationException($"Beach deck gap at {x}, {z}");
+            }
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            SceneView.lastActiveSceneView?.LookAt(new Vector3(28, 2, 72), Quaternion.Euler(18, -20, 0), 11);
+            Debug.Log($"Beach deck verified: {steps} steps, rise {rise}, level from {last} to {landing}");
+        }
+
         [MenuItem("Tools/Finduck/Apply resort terraces")]
         internal static void Apply(){
             var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -100,6 +160,12 @@ namespace Rubber.EditorTools
             collider.sharedMesh=null;
             collider.sharedMesh=Bake("ResortDeckCollision",floor.top,new[]{floor.collision},null);
             Physics.SyncTransforms();
+        }
+
+        internal static Mesh ReviewPaving(FinduckTerrainSettings layout,MeshCollider ground){
+            var floor=new FinduckResortFloors{terrain=ground};
+            floor.Build(layout);
+            return Bake("ReviewWalkFloors",floor.vertices,floor.faces,floor.uv);
         }
 
         static Mesh Bake(string name,List<Vector3> points,List<int>[] triangles,List<Vector2> tex)

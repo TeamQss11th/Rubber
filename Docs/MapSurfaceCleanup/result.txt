@@ -1,0 +1,1 @@
+OK: 0 near-coplanar samples found (min 340282300000000000000000000000000000000.00000m); old overlapping ground/underlay/rock renderers disabled; duplicate renderers disabled=0; unified ground triangles=34877; ground is cut to exclude tile faces and retains pool opening; terrain/coast SHA256 unchanged.

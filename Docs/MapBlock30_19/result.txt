@@ -1,0 +1,1 @@
+PASS: block (30,19) at (61.00, 0.45, 39.00); tile bounds Center: (61.00, 0.95, 39.00), Extents: (1.00, 0.50, 1.00); 2 exposed underside edges closed with sand; fill top=0.4520002; tile top unchanged=1.45.

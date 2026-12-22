@@ -1,0 +1,14 @@
+Blockout Placeable 9. Skipped 1.
+GardenChair (41.00, 38.00)
+Placed 9, missing references 0, unexpected positions or sizes 0.
+Generate Placeable 9. Skipped 1.
+GardenChair (41.00, 38.00)
+Placed 9, missing references 0, unexpected positions or sizes 0.
+Regenerate Placeable 9. Skipped 1.
+GardenChair (41.00, 38.00)
+Placed 9, missing references 0, unexpected positions or sizes 0.
+Clear Placeable 9. Skipped 1.
+GardenChair (41.00, 38.00)
+Final blockout Placeable 9. Skipped 1.
+GardenChair (41.00, 38.00)
+Placed 9, missing references 0, unexpected positions or sizes 0.

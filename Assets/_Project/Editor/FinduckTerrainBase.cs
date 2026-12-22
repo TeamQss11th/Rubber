@@ -395,7 +395,7 @@ namespace Rubber.EditorTools
             water.sharedMesh=basin;
             var renderer=pool.GetComponent<MeshRenderer>();
             if(!renderer)renderer=pool.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/VillaEstate/Pool water prototype.mat");
+            renderer.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/PoolPrototype/PoolWater.mat");
             renderer.shadowCastingMode=ShadowCastingMode.Off;
             Physics.SyncTransforms();
         }
@@ -470,9 +470,125 @@ namespace Rubber.EditorTools
                 collider.sharedMesh=null;
                 collider.sharedMesh=saved;
                 EditorUtility.SetDirty(saved);
-                if(Shifted(scene))FinduckResortFloors.Update(scene,settings,collider);
+                if(Shifted(scene)){
+                    if(settings.resortFloors)LevelWalks(settings,collider);
+                    FinduckResortFloors.Update(scene,settings,collider);
+                }
                 SceneView.RepaintAll();
             }finally{UnityEngine.Object.DestroyImmediate(mesh);}
+        }
+
+        // Cut a level bed after the last rock and shoreline edits, before laying paving.
+        // Join each branch at the elevation of its parent walk.
+        static void LevelWalks(FinduckTerrainSettings settings,MeshCollider ground){
+            var mesh=ground.sharedMesh;
+            var vertices=mesh.vertices;
+            var normals=mesh.normals;
+            var changed=new HashSet<int>();
+            var beds=new List<(Vector2 a,Vector2 d,float r0,float r1,float y0,float y1)>();
+            (float edge,float height) Project(Vector2 p){
+                float best=10,y=0;
+                foreach(var s in beds){
+                    float t=Mathf.Clamp01(Vector2.Dot(p-s.a,s.d)/Mathf.Max(.00001f,s.d.sqrMagnitude));
+                    float edge=(p-s.a-t*s.d).magnitude-Mathf.Lerp(s.r0,s.r1,t);
+                    if(edge>=best)continue;
+                    best=edge;
+                    y=Mathf.Lerp(s.y0,s.y1,t);
+                }
+                return (best,y);
+            }
+            float Height(Vector2 p){
+                if(TerraceDistance(p,settings.terrace)<=0)return 1.45f;
+                var bed=Project(p);
+                if(bed.edge<.5f)return bed.height;
+                if(!ground.Raycast(new Ray(new Vector3(p.x,20,p.y),Vector3.down),out var hit,25))
+                    throw new InvalidOperationException("No path surface at "+p);
+                return hit.point.y;
+            }
+            foreach(var route in settings.routes.Where(r=>r.enabled && r.name!="Sand access")
+                .OrderBy(r=>r.name=="Pool gate" || r.name=="Rock lookout" || r.name=="Garden rise")){
+                var line=Curve(route.points);
+                var radius=WalkRadii(route,line.Count);
+                var chain=new float[line.Count];
+                for(int i=1;i<line.Count;i++)chain[i]=chain[i-1]+Vector2.Distance(line[i],line[i-1]);
+                // Split the long walks at the lookout and pool junctions. Hold
+                // junctions flat, then ease into a constant longitudinal grade.
+                var stops=new List<int>{0};
+                for(int i=10;i<line.Count-1;i+=10)
+                    if(settings.routes.Any(r=>r.enabled && r!=route &&
+                        (r.points[0]==line[i] || r.points.Last()==line[i])))stops.Add(i);
+                stops.Add(line.Count-1);
+                var elevations=stops.Select(i=>Height(line[i])).ToArray();
+                for(int k=1;k<stops.Count;k++){
+                    int a=stops[k-1],b=stops[k];
+                    float run=chain[b]-chain[a];
+                    // Reach the monument apron before the front edge of its plinth.
+                    if(route.name=="Rock lookout" && b==line.Count-1)
+                        run-=Mathf.Min(13f,run*.45f);
+                    float ease=Mathf.Min(5,run*.25f);
+                    float Grade(int i){
+                        float x=Mathf.Min(run,chain[i]-chain[a]);
+                        float t=x<ease ? x*x/(2*ease) : x>run-ease ?
+                            run-ease-(run-x)*(run-x)/(2*ease) : x-ease*.5f;
+                        return Mathf.Lerp(elevations[k-1],elevations[k],t/(run-ease));
+                    }
+                    for(int i=a;i<b;i++)
+                        beds.Add((line[i],line[i+1]-line[i],radius[i],radius[i+1],Grade(i),Grade(i+1)));
+                }
+            }
+            for(int i=0;i<vertices.Length;i++){
+                var v=vertices[i];
+                var p=new Vector2(v.x,v.z);
+                var bed=Project(p);
+                if(bed.edge>=4 || v.y<1 || TerraceDistance(p,settings.terrace)<=0)continue;
+                float weight=1-Mathf.SmoothStep(0,1,(bed.edge-.65f)/3.35f);
+                float y=Mathf.Lerp(v.y,bed.height,weight);
+                if(Mathf.Abs(y-v.y)<.00001f)continue;
+                vertices[i].y=y;
+                changed.Add(i);
+            }
+            mesh.vertices=vertices;
+            mesh.RecalculateNormals();
+            var fresh=mesh.normals;
+            foreach(int i in changed)normals[i]=fresh[i];
+            mesh.normals=normals;
+            mesh.RecalculateBounds();
+            ground.sharedMesh=null;
+            ground.sharedMesh=mesh;
+            EditorUtility.SetDirty(mesh);
+        }
+
+        [MenuItem("Tools/Finduck/Level Review Walks")]
+        internal static void LevelReview(){
+            var scene=SceneManager.GetActiveScene();
+            if(scene.path!="Assets/_Project/Scenes/Test/Finduck Environment Review.unity" || Application.isPlaying)
+                throw new InvalidOperationException("Open Finduck Environment Review in Edit Mode.");
+            var roots=scene.GetRootGameObjects();
+            var ground=roots.Single(g=>g.name=="Island terrain - lawns, rock and promenade");
+            var floor=roots.Single(g=>g.name=="Villa terraces - limestone and timber").GetComponent<MeshFilter>();
+            var filter=ground.GetComponent<MeshFilter>();
+            var collider=ground.GetComponent<MeshCollider>();
+            var layout=FinduckTerrainSettings.Load();
+            var source=AssetDatabase.LoadAssetAtPath<Mesh>(Art+"SetbackSurface.asset");
+            const string target=Art+"ReviewWalkSurface.asset";
+            var copy=AssetDatabase.LoadAssetAtPath<Mesh>(target);
+            if(!source || filter.sharedMesh!=collider.sharedMesh ||
+                (filter.sharedMesh!=source && filter.sharedMesh!=copy))
+                throw new InvalidOperationException("Unexpected review surface.");
+            Undo.RegisterCompleteObjectUndo(new UnityEngine.Object[]{filter,collider,floor},"Level review paths");
+            if(!copy){
+                copy=UnityEngine.Object.Instantiate(source);
+                AssetDatabase.CreateAsset(copy,target);
+            }else{
+                Undo.RegisterCompleteObjectUndo(copy,"Level review paths");
+                EditorUtility.CopySerialized(source,copy);
+            }
+            filter.sharedMesh=collider.sharedMesh=copy;
+            LevelWalks(layout,collider);
+            AssetDatabase.SaveAssetIfDirty(copy);
+            floor.sharedMesh=FinduckResortFloors.ReviewPaving(layout,collider);
+            EditorSceneManager.MarkSceneDirty(scene);
+            SceneView.RepaintAll();
         }
 
         internal static Mesh Surface(Scene scene,FinduckTerrainSettings settings=null){
@@ -924,11 +1040,211 @@ namespace Rubber.EditorTools
                 }
             }
             mesh.colors32=weights;
+            int cliffVertices=0;
             if(poolOffset!=0){
                 SeatCoveEdge(scene,mesh);
                 CompactSurface(mesh);
+                if(settings.resortFloors){
+                    SculptWestRock(mesh);
+                    cliffVertices=CarveWestRim(mesh);
+                }
             }
-            mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+            mesh.RecalculateNormals();
+            if(cliffVertices>0)BlendCliffNormals(mesh,cliffVertices);
+            mesh.RecalculateBounds();return mesh;
+        }
+
+        // Shape only exposed rock. The cliff wall has split normals, so its
+        // upper vertices must receive the same displacement as the cap.
+        internal static void SculptWestRock(Mesh mesh){
+            var points=mesh.vertices;
+            var rock=new HashSet<int>(mesh.GetTriangles(1));
+            var other=new HashSet<int>(mesh.GetTriangles(0));
+            other.UnionWith(mesh.GetTriangles(2));
+            other.UnionWith(mesh.GetTriangles(3));
+            Vector2 Flat(int i)=>new Vector2(points[i].x,points[i].z);
+            var tip=new Vector2(-42,-52);
+            var edges=other.Where(i=>rock.Contains(i) && (Flat(i)-tip).sqrMagnitude<42*42).Select(Flat).ToArray();
+            foreach(int i in rock){
+                var p=Flat(i);
+                float radius=(p-tip).magnitude;
+                if(radius<=4 || radius>=36 || points[i].y<.5f)continue;
+                float distance=16;
+                foreach(var edge in edges)distance=Mathf.Min(distance,(p-edge).sqrMagnitude);
+                float fade=Mathf.SmoothStep(0,1,Mathf.Sqrt(distance)/4)
+                    *Mathf.SmoothStep(0,1,(radius-4)/5)*Mathf.SmoothStep(0,1,(36-radius)/10);
+                // A common tilted bedding plane runs through the entire outcrop.
+                // The harder ledges overlap and meet at shallow fracture lines.
+                float u=.84f*p.x+.54f*p.y,v=.84f*p.y-.54f*p.x;
+                float warp=Mathf.PerlinNoise(24+u*.13f,33+v*.16f)-.5f;
+                float grain=Mathf.PerlinNoise(13+u*.32f,29+v*.41f)-.5f;
+                float ridge=0;
+                void Ledge(float x,float z,float length,float width,float h,float rake){
+                    float along=(p.x-x)+rake*(p.y-z);
+                    float across=(p.y-z)-rake*(p.x-x)+1.55f*warp+.36f*grain;
+                    float a=Mathf.Abs(along+.25f*across)/length;
+                    float b=Mathf.Abs(across)/width;
+                    float d=Mathf.Max(Mathf.Max(a,b),.73f*a+.65f*b);
+                    float cap=h-.042f*along+.06f*across;
+                    float rockHeight=Mathf.Min(cap,h*(1.15f-d)*2.25f);
+                    ridge=Mathf.Max(ridge,rockHeight);
+                }
+                Ledge(-51,-47,8,9,1.15f,-.38f);
+                Ledge(-51,-58,9,6,1.62f,-.52f);
+                Ledge(-46,-66,13,6.8f,1.38f,-.53f);
+                Ledge(-44,-75,10,6.7f,1.02f,-.44f);
+                Ledge(-35,-62,12,5.4f,1.08f,-.41f);
+                Ledge(-31,-72,11,6.4f,.83f,-.56f);
+                Ledge(-26,-60,8,4.6f,.62f,-.45f);
+                float foundation=.48f*Mathf.SmoothStep(0,1,(32-radius)/13);
+                points[i].y+=fade*Mathf.Max(0,foundation+ridge+.29f*warp+.18f*grain);
+            }
+            mesh.vertices=points;
+        }
+        // Each wall strip ends in three separate quads. Blend sideways only,
+        // retaining the hard edges between strata and along the cap.
+        internal static void BlendCliffNormals(Mesh mesh,int count){
+            var vertices=mesh.vertices;
+            var normals=mesh.normals;
+            int first=vertices.Length-count;
+            foreach(var seam in Enumerable.Range(first,count).GroupBy(i=>(vertices[i],(i-first)%12/4))){
+                var sum=Vector3.zero;
+                foreach(int i in seam)sum+=normals[i];
+                if(sum.sqrMagnitude<.01f)continue;
+                foreach(int i in seam)normals[i]=Vector3.Lerp(normals[i],sum.normalized,.81f).normalized;
+            }
+            mesh.normals=normals;
+        }
+        // Average the cap over a physical radius, independent of vertex density.
+        // Hold the path, the monument footprint and shared grass vertices fixed.
+        static void WeatherWestCap(Mesh mesh,Func<Vector2,float> coastDistance){
+            var points=mesh.vertices;
+            var rock=mesh.GetTriangles(1).Distinct().ToArray();
+            var border=Enumerable.Range(0,mesh.subMeshCount).Where(s=>s!=1)
+                .SelectMany(s=>mesh.GetTriangles(s)).ToHashSet();
+            Vector2 Flat(int i)=>new Vector2(points[i].x,points[i].z);
+            var tip=new Vector2(-42,-52);
+            var edging=rock.Where(i=>border.Contains(i) && (Flat(i)-tip).sqrMagnitude<39*39).Select(Flat).ToArray();
+            var samples=new List<(Vector2 center,float height,float area)>();
+            var faces=mesh.GetTriangles(1);
+            for(int k=0;k<faces.Length;k+=3){
+                int a=faces[k],b=faces[k+1],c=faces[k+2];
+                if(points[a].y<.5f || points[b].y<.5f || points[c].y<.5f)continue;
+                var center=(Flat(a)+Flat(b)+Flat(c))/3;
+                if((center-tip).sqrMagnitude>40*40)continue;
+                float area=Mathf.Abs(Vector3.Cross(points[b]-points[a],points[c]-points[a]).y);
+                samples.Add((center,(points[a].y+points[b].y+points[c].y)/3,area));
+            }
+            foreach(int i in rock){
+                var p=Flat(i);
+                float r=(p-tip).magnitude;
+                if(points[i].y<.5f || r<=4 || r>=34 || border.Contains(i))continue;
+                float d=12.25f;
+                foreach(var e in edging)d=Mathf.Min(d,(p-e).sqrMagnitude);
+                float fade=Mathf.SmoothStep(0,1,(r-4)/4)*Mathf.SmoothStep(0,1,(34-r)/9)
+                    *Mathf.SmoothStep(0,1,Mathf.Sqrt(d)/3.5f);
+                float total=0,sum=0;
+                foreach(var s in samples){
+                    float t=1-(s.center-p).sqrMagnitude/36;
+                    if(t<=0)continue;
+                    float w=t*t*s.area;
+                    total+=w;
+                    sum+=s.height*w;
+                }
+                if(total<=0)continue;
+                // Two broad inclined planes meet at a shallow break in the rock.
+                var local=p-new Vector2(-39,-64);
+                float tilt=Mathf.Min(.048f*local.x-.021f*local.y,.18f-.031f*local.x+.035f*local.y);
+                float relief=Mathf.Clamp(tilt,-.32f,.25f)*Mathf.SmoothStep(0,1,-coastDistance(p)/5);
+                points[i].y=Mathf.Lerp(points[i].y,sum/total+relief,fade*.94f);
+            }
+            mesh.vertices=points;
+        }
+        internal static int CarveWestRim(Mesh mesh){
+            var mat=AssetDatabase.LoadAssetAtPath<Material>(Art+"Ocean.mat");
+            var coast=(Texture2D)mat.GetTexture("_CoastMap");
+            var box=mat.GetVector("_CoastBounds");
+            float Distance(Vector2 p)=>coast.GetPixelBilinear((p.x-box.x)/box.z,(p.y-box.y)/box.w).r;
+            WeatherWestCap(mesh,Distance);
+            var original=mesh.vertices;
+            var points=original.ToList();
+            var uv=mesh.uv.ToList();
+            var colors=mesh.colors32.ToList();
+            var rock=mesh.GetTriangles(1);
+            var indices=new List<int>();
+            var center=new Vector2(0,12);
+            // Project each radial strip onto the same shore sample so the
+            // upper shelf and the split cliff faces share a continuous lip.
+            Vector3[] Section(Vector3 p){
+                var q=new Vector2(p.x,p.z);
+                float weight=Mathf.SmoothStep(0,1,(-q.y-32)/10)*Mathf.SmoothStep(0,1,(-q.x-16)/12);
+                if(weight<=0 || Distance(q)<-8)return null;
+                var outwards=(q-center).normalized;
+                float lo=-4,hi=14;
+                for(int n=0;n<16;n++){
+                    float t=(lo+hi)*.5f;
+                    if(Distance(q+outwards*t)>0)hi=t;else lo=t;
+                }
+                var edge=q+outwards*hi;
+                var cut=MapSurfaceCleanup.RockProfile(edge,edge-outwards*4);
+                var top=p;
+                float fade=weight*Mathf.SmoothStep(0,1,(8-hi)/8);
+                top.x+=(cut[0].x-edge.x)*fade;
+                top.z+=(cut[0].z-edge.y)*fade;
+                // Carry the ridge out to the lip, leaving the lookout approach level.
+                float bluff=weight*Mathf.SmoothStep(0,1,(Vector2.Distance(q,new Vector2(-42,-52))-4)/6);
+                float bedding=Mathf.PerlinNoise(43+edge.x*.109f,27+edge.y*.109f)-.5f;
+                var setback=outwards*((1.18f+.84f*bedding)*fade*bluff);
+                top.x-=setback.x;
+                top.z-=setback.y;
+                top.y+=(1.12f+.85f*bedding)*bluff*Mathf.SmoothStep(0,1,(11-hi)/10);
+                cut[0]=top;
+                for(int n=1;n<4;n++){
+                    var v=cut[n];
+                    float h=Mathf.InverseLerp(-1.2f,1.46f,v.y);
+                    var face=new Vector3(Mathf.Lerp(p.x,v.x,weight),Mathf.Lerp(-1.2f,top.y,h),Mathf.Lerp(p.z,v.z,weight));
+                    // Let the cuts cross the lip fractures instead of extruding each notch.
+                    float depth=n==1 ? 1.65f+2.7f*bedding : n==2 ? .49f-1.55f*bedding : .12f;
+                    var ledge=edge-outwards*depth;
+                    face.x=Mathf.Lerp(face.x,ledge.x,.56f*bluff);
+                    face.z=Mathf.Lerp(face.z,ledge.y,.56f*bluff);
+                    if(n<3){
+                        float level=n==1 ? .76f+.38f*bedding : .49f+.42f*bedding;
+                        face.y=Mathf.Lerp(face.y,Mathf.Lerp(-1.2f,top.y,level),.72f*bluff);
+                    }
+                    cut[n]=face;
+                }
+                return cut;
+            }
+            foreach(int i in rock.Distinct()){
+                if(original[i].y<.1f)continue;
+                var section=Section(original[i]);
+                if(section!=null)points[i]=section[0];
+            }
+            for(int k=0;k<rock.Length;k+=3){
+                int a=rock[k],b=rock[k+1],c=rock[k+2];
+                if(k+5<rock.Length && rock[k+3]==a && rock[k+4]==c &&
+                    original[c].y==-.4f && original[rock[k+5]].y==-.4f){
+                    var left=Section(original[a]);var right=Section(original[b]);
+                    if(left!=null && right!=null){
+                        for(int n=0;n<3;n++){
+                            int start=points.Count;
+                            foreach(var v in new[]{left[n],right[n],right[n+1],left[n+1]}){
+                                points.Add(v);uv.Add(new Vector2(v.x-v.z,v.y)*.34f);
+                                colors.Add(new Color32(255,0,0,255));
+                            }
+                            indices.AddRange(new[]{start,start+1,start+2,start,start+2,start+3});
+                        }
+                        k+=3;
+                        continue;
+                    }
+                }
+                indices.AddRange(new[]{a,b,c});
+            }
+            mesh.SetVertices(points);mesh.SetColors(colors);mesh.SetUVs(0,uv);
+            mesh.SetTriangles(indices,1);
+            CompactSurface(mesh);
+            return points.Count-original.Length;
         }
 
         // Clipping and replacing the cove strip can leave unreferenced vertices.

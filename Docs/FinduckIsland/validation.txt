@@ -1,0 +1,20 @@
+Boundary capsule 192/192; added lights=0; added renderers=179; added mesh triangles=423542
+Walkable connected samples 17739
+Reading terrace end reachable=True at (8.70, 1.73, 32.00)
+West sun deck reachable=True at (-19.70, 1.51, 11.50)
+Granite passage reachable=True at (-40.00, 1.51, 64.50)
+Garden bench end reachable=True at (-8.50, 1.51, 69.00)
+Palm court reachable=True at (39.00, 1.51, 50.30)
+Rock cove reachable=True at (-35.00, 1.51, -46.20)
+Board landing reachable=True at (4.00, 1.51, -50.00)
+Play walk 2.28 grounded=True camera=Main Camera
+Hunt 1001 pickup=True drop=True returned=True
+Hunt 1002 pickup=True drop=True returned=True
+Hunt 1003 pickup=True drop=True returned=True
+Hunt 1004 pickup=True drop=True returned=True
+Hunt 1005 pickup=True drop=True returned=True
+Hunt 1006 pickup=True drop=True returned=True
+Hunt 1007 pickup=True drop=True returned=True
+Editor frame interval n=90 median=31.7ms p95=41.9ms
+Hunt complete=True 7/7
+Identical after rerun: True

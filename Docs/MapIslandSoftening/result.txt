@@ -1,0 +1,4 @@
+OK: plateau=1.4m (was 3.2m), paving collider=1.45m; shoreline unchanged; gentler full-width beach; irregular rock facets top=1.42m below ground.
+Beach (5.00, 0.00, -32.00): old=2.933m, new=1.356m
+Beach (15.00, 0.00, -32.00): old=1.270m, new=0.904m
+Beach (25.00, 0.00, -32.00): old=0.055m, new=0.363m

@@ -1,0 +1,1 @@
+Contour cliff segments=137; upper y=1.46, lower y=-1.2; follows original coast; no rectangular backing block.

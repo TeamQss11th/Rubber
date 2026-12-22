@@ -253,7 +253,7 @@ namespace Rubber.EditorTools
             var outline=JsonUtility.FromJson<Outline>(File.ReadAllText("Docs/MapBlackLine/outline.json")).points;
             BuildStraightEndCliffs(scene,outline);EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();CaptureSides();
         }
-        static Vector3[] RockProfile(Vector2 q,Vector2 inner)
+        internal static Vector3[] RockProfile(Vector2 q,Vector2 inner)
         {
             Vector3 At(Vector2 p,float y) => new Vector3(p.x,y,p.y);
             float noise=Mathf.PerlinNoise(q.x*.24f+91,q.y*.24f+47);

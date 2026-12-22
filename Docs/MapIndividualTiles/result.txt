@@ -1,0 +1,1 @@
+PASS: 2831 individual original floor prefab instances + 322 individually clipped edge tiles; original area=11962.930, restored area=11962.920; sand and terrain SHA256 unchanged; combined renderer/collider disabled.

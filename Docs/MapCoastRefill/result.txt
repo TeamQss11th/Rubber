@@ -1,0 +1,1 @@
+PASS: 2945 retained square tiles; 0 clipped tiles restored to full square prefabs; 208 deleted cells filled: sand=135, rock=73; legacy rock layers disabled=0; deleted cells remain without tiles; ground and cliff caps cut beneath tiles/sand; legacy duplicate floors disabled=0; sand fill y=1.45.

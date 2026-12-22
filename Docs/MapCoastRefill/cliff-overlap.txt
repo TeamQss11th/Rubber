@@ -1,0 +1,1 @@
+Removed previous cliff faces under 191 replacement collar cells, including bevel and side faces.

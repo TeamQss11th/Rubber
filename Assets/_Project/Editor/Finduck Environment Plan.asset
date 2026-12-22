@@ -1,0 +1,127 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b0b08e87335bdf459626aefe873c18e, type: 3}
+  m_Name: Finduck Environment Plan
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::FinduckEnvironmentPlan
+  placements:
+  - zone: 0
+    phase: 2
+    prefab: {fileID: 8866851614257993549, guid: e7030c032494caa499cf5dffd9feb1a4, type: 3}
+    position: {x: -36, y: 3.3848605, z: -55}
+    rotation: 200
+    scale: 1
+    clearance: 0.5
+  - zone: 0
+    phase: 3
+    prefab: {fileID: 3197664099579652614, guid: 04358e06e474dd140b807047bf0ab43b, type: 3}
+    position: {x: -38, y: 3.3207893, z: -48}
+    rotation: 0
+    scale: 1
+    clearance: 0.5
+  - zone: 1
+    phase: 2
+    prefab: {fileID: 8866851614257993549, guid: e7030c032494caa499cf5dffd9feb1a4, type: 3}
+    position: {x: -22, y: 4.7774763, z: 66}
+    rotation: 25
+    scale: 1
+    clearance: 0.5
+  - zone: 4
+    phase: 2
+    prefab: {fileID: 8866851614257993549, guid: e7030c032494caa499cf5dffd9feb1a4, type: 3}
+    position: {x: 30, y: 1.7225, z: 69}
+    rotation: 70
+    scale: 1
+    clearance: 0.5
+  - zone: 3
+    phase: 2
+    prefab: {fileID: 8866851614257993549, guid: e7030c032494caa499cf5dffd9feb1a4, type: 3}
+    position: {x: -25, y: 1.6189396, z: -14}
+    rotation: 50
+    scale: 1
+    clearance: 0.5
+  - zone: 3
+    phase: 2
+    prefab: {fileID: 4575342589594914342, guid: 2c394996ce2ea1b4592a2cbc3f67af87, type: 3}
+    position: {x: -23, y: 1.5077474, z: -12}
+    rotation: 50
+    scale: 1
+    clearance: 0.5
+  - zone: 5
+    phase: 2
+    prefab: {fileID: 4575342589594914342, guid: 2c394996ce2ea1b4592a2cbc3f67af87, type: 3}
+    position: {x: 30, y: 2.645, z: 80}
+    rotation: 0
+    scale: 1
+    clearance: 0.5
+  - zone: 6
+    phase: 2
+    prefab: {fileID: 4981256229959298445, guid: ad97b2712f826ca42a86859fbcf6ad73, type: 3}
+    position: {x: 54, y: 1.0549263, z: 5}
+    rotation: 110
+    scale: 1
+    clearance: 0.5
+  - zone: 6
+    phase: 2
+    prefab: {fileID: 4981256229959298445, guid: ad97b2712f826ca42a86859fbcf6ad73, type: 3}
+    position: {x: 56, y: 1.1658126, z: 7}
+    rotation: 105
+    scale: 1
+    clearance: 0.5
+  - zone: 6
+    phase: 2
+    prefab: {fileID: 4575342589594914342, guid: 2c394996ce2ea1b4592a2cbc3f67af87, type: 3}
+    position: {x: 55, y: 1.1494772, z: 6}
+    rotation: 0
+    scale: 1
+    clearance: 0.5
+  - zone: 6
+    phase: 2
+    prefab: {fileID: 4981256229959298445, guid: ad97b2712f826ca42a86859fbcf6ad73, type: 3}
+    position: {x: 59, y: 1.5765866, z: 35}
+    rotation: 95
+    scale: 1
+    clearance: 0.5
+  - zone: 6
+    phase: 2
+    prefab: {fileID: 4981256229959298445, guid: ad97b2712f826ca42a86859fbcf6ad73, type: 3}
+    position: {x: 61, y: 1.4751734, z: 37}
+    rotation: 95
+    scale: 1
+    clearance: 0.5
+  - zone: 2
+    phase: 3
+    prefab: {fileID: 1529134754035806492, guid: d0173276857eaeb4fba09985c43f13a9, type: 3}
+    position: {x: -28, y: 1.45, z: 20}
+    rotation: 160
+    scale: 1
+    clearance: 0.35
+  - zone: 5
+    phase: 3
+    prefab: {fileID: 1623379954891422167, guid: 1b07da0569d9597459c01f0a18041534, type: 3}
+    position: {x: 32, y: 2.708, z: 84}
+    rotation: 180
+    scale: 1
+    clearance: 0.35
+  - zone: 6
+    phase: 3
+    prefab: {fileID: 2687297921789035256, guid: d613fd28f9a429841a53f7937b154dc3, type: 3}
+    position: {x: 56.8, y: 1.611281, z: 34}
+    rotation: 95
+    scale: 1
+    clearance: 0.35
+  - zone: 6
+    phase: 3
+    prefab: {fileID: 2687297921789035256, guid: d613fd28f9a429841a53f7937b154dc3, type: 3}
+    position: {x: 63.2, y: 1.3717265, z: 38}
+    rotation: 95
+    scale: 1
+    clearance: 0.35

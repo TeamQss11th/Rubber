@@ -1,0 +1,1 @@
+PASS: block (-27,6), world center (-53,13); sand vertices changed=128; maximum height adjustment=0.0339m; radius=5m with feathered boundary; tile-adjacent vertices pinned; tile and rock meshes unchanged.
