@@ -7,6 +7,8 @@ public class GrassMeadow : MonoBehaviour
 {
     public Transform duck, view;
     public MeshCollider islandSurface;
+    [Tooltip("Use the game's player and camera without taking control of input.")]
+    public bool gameplay;
     public Transform floorTiles;
     [Tooltip("모래 경계에서 잔디가 원래 크기와 밀도로 자라기까지의 거리(m)")]
     [Range(1,20)] public float beachFade = 6;
@@ -66,7 +68,7 @@ public class GrassMeadow : MonoBehaviour
         props = new MaterialPropertyBlock();
         if (islandSurface && floorTiles)
         {
-            lawn=new IslandLawn(islandSurface,floorTiles);
+            lawn=new IslandLawn(islandSurface,floorTiles,gameplay);
             builtFade=beachFade;
             tiles=new Tile[lawn.centers.Count];
             for(int i=0;i<tiles.Length;i++)
@@ -277,6 +279,7 @@ public class GrassMeadow : MonoBehaviour
     void Update()
     {
         if (!duck || !view) return;
+        if (gameplay && Application.IsPlaying(gameObject)) return;
         if (Application.IsPlaying(gameObject))
         {
             var key = Keyboard.current;
@@ -333,6 +336,14 @@ public class GrassMeadow : MonoBehaviour
                 view.LookAt(wide ? Vector3.zero : target + Vector3.up*.46f);
             }
         }
+        Apply();
+    }
+
+    void LateUpdate()
+    {
+        if (!gameplay || !Application.IsPlaying(gameObject) || !duck || !view) return;
+        clock+=Time.deltaTime;
+        RecordTrail();
         Apply();
     }
 

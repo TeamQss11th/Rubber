@@ -13,7 +13,7 @@ internal sealed class IslandLawn
     public readonly List<Vector3> centers = new();
     public int Blocks { get; private set; }
 
-    public IslandLawn(MeshCollider ground, Transform floors)
+    public IslandLawn(MeshCollider ground, Transform floors, bool entireIsland)
     {
         surface = ground;
         Bounds bounds = ground.bounds;
@@ -78,7 +78,14 @@ internal sealed class IslandLawn
             }
             if (planted) Blocks++;
         }
-        for (int i=0;i<valid.Length;i++) if (!valid[i]) heights[i]=0;
+        // The palm grove and statue hill have lawn triangles without underlying floor tiles.
+        for (int i=0;i<valid.Length;i++)
+        {
+            if (valid[i] || heights[i]==0) continue;
+            if (!entireIsland) { heights[i]=0; continue; }
+            int x=i%width, z=i/width;
+            patches.Add(new Vector2Int(x/(Samples*Patch),z/(Samples*Patch)));
+        }
         foreach (var p in patches)
             centers.Add(new Vector3(left+(p.x+.5f)*Patch,2,bottom+(p.y+.5f)*Patch));
     }

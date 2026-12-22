@@ -67,7 +67,7 @@ namespace Rubber.Core
             int seconds=Mathf.FloorToInt(ElapsedSeconds);
             completionText.text=$"All {registry.TotalDuckCount} ducks are home!\n{seconds/60:00}:{seconds%60:00}";completePanel.SetActive(true);
         }
-        public void Restart()=>Navigate("Modern Villa");
+        public void Restart()=>Navigate(gameObject.scene.name);
         public void ReturnToMenu()=>Navigate("MainMenu");
         void Navigate(string destination)
         {

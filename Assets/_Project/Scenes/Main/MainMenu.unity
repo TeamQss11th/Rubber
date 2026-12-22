@@ -2262,7 +2262,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuTransition
   startButton: {fileID: 1462743589}
   loadingPanel: {fileID: 223748314}
-  nextSceneName: Modern Villa
+  nextSceneName: JunMo2
   transitionDuration: 0.8
   loadingTips: {fileID: 11400000, guid: 931058c01b9077d4b9cfb9e26f2acfa4, type: 2}
   minimumLoadingTime: 2
