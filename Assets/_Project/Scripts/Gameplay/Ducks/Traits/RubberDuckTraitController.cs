@@ -89,18 +89,24 @@ namespace Rubber.Gameplay.Ducks.Traits
             return executed;
         }
 
-        private void Update()
+        private void FixedUpdate()
         {
             if (!initialized)
                 return;
 
-            float deltaTime = Time.deltaTime;
+            float deltaTime = Time.fixedDeltaTime;
             for (int i = 0; i < runtimeTraits.Count; i++)
             {
                 RuntimeTrait runtimeTrait = runtimeTraits[i];
                 float interval = runtimeTrait.Execution.Interval;
-                if (interval <= 0f)
+                if (interval < 0f)
                     continue;
+
+                if (interval == 0f)
+                {
+                    runtimeTrait.Trait.OnInterval();
+                    continue;
+                }
 
                 runtimeTrait.ElapsedTime += deltaTime;
                 while (runtimeTrait.ElapsedTime >= interval)
