@@ -25,6 +25,8 @@ Shader "Rubber/Island Ocean"
             half4 _ShallowColor, _DeepColor, _FoamColor;
             float4 _CoastBounds;
             CBUFFER_END
+            float _IslandNight;
+            float3 _IslandMoon;
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 world : TEXCOORD0; half fog : TEXCOORD1; };
             Varyings Vert(Attributes v)
@@ -59,6 +61,11 @@ Shader "Rubber/Island Ocean"
                 float glintAA=max(fwidth(streak),.03);
                 float glints=smoothstep(1.86-glintAA,1.99+glintAA,streak)*.18;
                 color = lerp(color,_FoamColor.rgb,saturate(foam*.8+glints));
+                float3 reflected=reflect(normalize(i.world-GetCameraPositionWS()),float3(0,1,0));
+                float alignment=saturate(dot(reflected,_IslandMoon));
+                half3 nightSea=max(color,0)*half3(.045,.064,.115)+half3(.002,.005,.016);
+                nightSea+=half3(.23,.45,.78)*pow(alignment,55)*(.12+saturate(streak*.55+ripples));
+                color=lerp(color,nightSea,_IslandNight);
                 return half4(MixFog(color,i.fog),1);
             }
             ENDHLSL
