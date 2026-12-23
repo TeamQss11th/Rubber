@@ -5,7 +5,7 @@ public class MainMenuTransition : MonoBehaviour
 {
     [SerializeField] private Button startButton;
     [SerializeField] private GameObject loadingPanel;
-    [SerializeField] private string nextSceneName = "JunMo2";
+    [SerializeField] private string nextSceneName = "GameplayScene";
     [SerializeField] private float transitionDuration = 0.8f;
     [SerializeField] private LoadingTips loadingTips;
     [SerializeField, Min(0f)] private float minimumLoadingTime = 2f;

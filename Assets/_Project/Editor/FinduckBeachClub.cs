@@ -6,14 +6,14 @@ using UnityEditor.SceneManagement;
 
 internal static class FinduckBeachClub
 {
-    const string ScenePath = "Assets/_Project/Scenes/Test/JunMo2.unity";
+    const string ScenePath = "Assets/_Project/Scenes/Main/GameplayScene.unity";
     const string UpgradeTitle = "Build beach bar and outdoor lounge";
 
     [MenuItem("Tools/Finduck/" + UpgradeTitle)]
     public static void Build()
     {
         var scene=SceneManager.GetActiveScene();
-        if(scene.path!=ScenePath || Application.isPlaying)throw new System.InvalidOperationException("Open JunMo2 in Edit Mode");
+        if(scene.path!=ScenePath || Application.isPlaying)throw new System.InvalidOperationException("Open GameplayScene in Edit Mode");
         const string label="Finduck | Beach club draft";
         var root = scene.GetRootGameObjects().SingleOrDefault(o => o.name == label);
         bool addBeachSeating = !root;

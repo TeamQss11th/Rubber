@@ -9,7 +9,7 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Main/MainMenu.unity
     guid: e3002a3bc7f5b7744bebfcc1bec526e6
   - enabled: 1
-    path: Assets/_Project/Scenes/Test/JunMo2.unity
+    path: Assets/_Project/Scenes/Main/GameplayScene.unity
     guid: d2c0480df98bb374c94721bda7c8956b
   - enabled: 1
     path: Assets/_Project/Scenes/Modern Villa.unity

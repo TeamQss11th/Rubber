@@ -23,7 +23,7 @@ namespace Rubber.EditorTools
         static void BuildBeachSteps()
         {
             var scene = SceneManager.GetActiveScene();
-            if (scene.path != "Assets/_Project/Scenes/Test/JunMo2.unity" || Application.isPlaying) return;
+            if (scene.path != "Assets/_Project/Scenes/Main/GameplayScene.unity" || Application.isPlaying) return;
             var terrace = scene.GetRootGameObjects().Single(g => g.name == Label);
             var floor = new FinduckResortFloors();
             const float start = 66f, tread = .4f, bottom = 1.49f, landing = 78f;

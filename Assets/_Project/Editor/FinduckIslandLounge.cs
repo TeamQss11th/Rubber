@@ -19,7 +19,7 @@ namespace Rubber.EditorTools
             EditorApplication.delayCall += () =>
             {
                 if (EditorApplication.isPlayingOrWillChangePlaymode ||
-                    SceneManager.GetActiveScene().path != "Assets/_Project/Scenes/Test/JunMo2.unity") return;
+                    SceneManager.GetActiveScene().path != "Assets/_Project/Scenes/Main/GameplayScene.unity") return;
                 System.IO.File.Delete(request);
                 ResizeLounge();
                 var scene = SceneManager.GetActiveScene();
@@ -34,7 +34,7 @@ namespace Rubber.EditorTools
         {
             var scene = SceneManager.GetActiveScene();
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
-                (scene.path != ScenePath && scene.path != "Assets/_Project/Scenes/Test/JunMo2.unity")) return;
+                (scene.path != ScenePath && scene.path != "Assets/_Project/Scenes/Main/GameplayScene.unity")) return;
             var club = Require(Root(scene,"Beach Villa - Expanded Grounds"),"Guest wing - vendor BuildingC/"+Club);
             var shelf = Require(club,"01 - Library lounge/Travel library");
             var pool = Require(club,"02 - Billiards and refreshments/Six pocket billiards");

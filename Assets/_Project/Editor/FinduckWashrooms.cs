@@ -42,7 +42,7 @@ internal static class FinduckWashrooms
     static void Build()
     {
         var scene = SceneManager.GetActiveScene();
-        if (scene.path != "Assets/_Project/Scenes/Test/JunMo2.unity" || Application.isPlaying) return;
+        if (scene.path != "Assets/_Project/Scenes/Main/GameplayScene.unity" || Application.isPlaying) return;
         const string title = "Pool showers and changing rooms";
         const string beach = "Beach rinse and foot wash";
         if (GameObject.Find(title) || GameObject.Find(beach)) return;

@@ -52,12 +52,13 @@ namespace Rubber.EditorTools
         [MenuItem("Tools/Finduck/Join beach surfaces")]
         internal static void Join(){
             var scene=SceneManager.GetActiveScene();
-            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Test/JunMo2.unity")
-                throw new InvalidOperationException("Open JunMo2 in Edit Mode.");
+            if(Application.isPlaying || scene.path!="Assets/_Project/Scenes/Main/GameplayScene.unity")
+                throw new InvalidOperationException("Open GameplayScene in Edit Mode.");
             MeshFilter Filter(string name)=>scene.GetRootGameObjects().Single(o=>o.name==name).GetComponent<MeshFilter>();
             var walk=Filter("Island terrain - lawns, rock and promenade");
             var upper=AssetDatabase.LoadAssetAtPath<Mesh>(Folder+"ReviewWalkSurface.asset");
-            if(!upper || (walk.sharedMesh!=upper && AssetDatabase.GetAssetPath(walk.sharedMesh)!=Folder+"JoinedReviewWalkSurface.asset"))
+            bool rebuildBeds=AssetDatabase.GetAssetPath(walk.sharedMesh)==Folder+"ShoreBedrock.asset";
+            if(!upper || (!rebuildBeds && walk.sharedMesh!=upper && AssetDatabase.GetAssetPath(walk.sharedMesh)!=Folder+"JoinedReviewWalkSurface.asset"))
                 throw new InvalidOperationException("Unexpected walk surface");
             var pos=upper.vertices;var normals=upper.normals;var ids=upper.GetTriangles(0).Concat(upper.GetTriangles(3)).ToArray();
             var grid=new Dictionary<Vector2Int,List<int>>();
@@ -259,6 +260,7 @@ namespace Rubber.EditorTools
             Undo.RecordObjects(new UnityEngine.Object[]{walk,surface},"Fit rock rim");
             walk.sharedMesh=fitted;surface.sharedMesh=null;surface.sharedMesh=fitted;
             Physics.SyncTransforms();EditorSceneManager.MarkSceneDirty(scene);
+            if(rebuildBeds)global::Rubber.EditorTools.ShoreLimestone.Build();
         }
     }
 }
