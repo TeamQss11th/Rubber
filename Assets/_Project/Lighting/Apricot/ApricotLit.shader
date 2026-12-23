@@ -48,6 +48,9 @@ Shader "Rubber/Apricot Lit"
             #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
             #pragma shader_feature_local_fragment _OCCLUSIONMAP
             #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
+            #pragma multi_compile _ LIGHTMAP_ON
+            #pragma multi_compile _ DIRLIGHTMAP_COMBINED
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
@@ -57,6 +60,7 @@ Shader "Rubber/Apricot Lit"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            float _IslandNight;
 
             // Use the same UVs across separate floor and wall meshes.
             float2 SurfaceUV(Varyings i)
@@ -87,6 +91,10 @@ Shader "Rubber/Apricot Lit"
                 SurfaceData s;
                 #if defined(_FINISH_MARBLE)
                     InitializeStandardLitSurfaceData(uv, s);
+                    // Soften contrasting veins on risers without rotating the tile joints.
+                    half wall = 1.0h - smoothstep(.25h,.8h,abs(i.normalWS.y));
+                    half3 stone = SAMPLE_TEXTURE2D_LOD(_BaseMap,sampler_BaseMap,uv,7).rgb * _BaseColor.rgb;
+                    s.albedo = lerp(s.albedo,stone,.64h*wall);
                 #elif defined(_FINISH_PARASOL) || defined(_FINISH_VASE)
                     InitializeStandardLitSurfaceData(surfaceUV, s);
                     #if defined(_FINISH_VASE)
@@ -108,6 +116,10 @@ Shader "Rubber/Apricot Lit"
                     s.smoothness = max(s.smoothness, _Smoothness * 0.57h);
                 #endif
                 half2 slope = (grain.rg * 2 - 1) * _DetailNormalMapScale;
+                #if defined(_FINISH_MARBLE)
+                    slope *= 1.0h-.68h*wall;
+                    s.smoothness = lerp(s.smoothness,min(s.smoothness,.56h),wall);
+                #endif
                 #if !defined(_FINISH_MARBLE) && !defined(_FINISH_PLASTER)
                     s.normalTS = normalize(s.normalTS + half3(slope,0));
                 #endif
@@ -137,6 +149,14 @@ Shader "Rubber/Apricot Lit"
                 half nl = dot(n, sun.direction);
                 half nv = saturate(dot(n,v));
                 half visible = sun.shadowAttenuation * sun.distanceAttenuation;
+                #if defined(_FINISH_MARBLE)
+                    // At grazing angles a shadow texel spans a long strip of stone.
+                    // Keep the wrapped diffuse shoulder independent of that unstable sample.
+                    half incidence = dot(normalize(i.normalWS), sun.direction);
+                    half shadowWeight = smoothstep(.065h, .26h, incidence);
+                    half shoulder = .48h * sun.distanceAttenuation;
+                    visible = lerp(shoulder, visible, shadowWeight);
+                #endif
                 half3 key = sun.color * visible * ao.directAmbientOcclusion;
 
                 // Broad diffuse shoulder, plus warm bounce on surfaces facing the deck.
@@ -156,9 +176,25 @@ Shader "Rubber/Apricot Lit"
                     fill += leaf * half3(.13,.20,.055);
                     wrap += leaf * saturate(-nl) * .56h;
                 #endif
+                #if defined(_FINISH_STEEL)
+                    s.smoothness = lerp(s.smoothness, min(s.smoothness,.70h), _IslandNight);
+                #endif
                 BRDFData brdf;
                 InitializeBRDFData(s, brdf);
                 half3 direct = brdf.diffuse * key * wrap * lerp(half3(1,.76,.61), 1.0h, smoothstep(-.2h,.52h,nl));
+                #if defined(LIGHTMAP_ON)
+                    half3 baked = SAMPLE_GI(i.staticLightmapUV, i.vertexSH, n);
+                    // The active atlas already matches the time of day.
+                    fill = lerp(fill, baked, 0.78h);
+                #elif defined(PROBE_VOLUMES_L1) || defined(PROBE_VOLUMES_L2)
+                    // Preserve the stylized ambient tint while sampling local bounced light.
+                    if (_EnableProbeVolumes)
+                    {
+                        d.normalWS = n;
+                        InitializeBakedGIData(i, d);
+                        fill = lerp(fill, d.bakedGI, 0.78h);
+                    }
+                #endif
                 half3 indirect = brdf.diffuse * fill;
                 half fresnel = Pow4(1 - nv);
                 #if defined(_FINISH_CANVAS) || defined(_FINISH_PARASOL)
@@ -184,6 +220,8 @@ Shader "Rubber/Apricot Lit"
                     // A wide, grazing sky highlight follows the bend of polished metal.
                     half glint = saturate(1.0h - abs(elevation - .69h) * 4.5h);
                     radiance += half3(.91,.98,1.0) * glint * glint * s.smoothness;
+                    // Attenuate the painted daytime sky, leaving real lamps and moon highlights.
+                    radiance *= lerp(half3(1,1,1),half3(.019,.032,.058),_IslandNight);
                     half3 tangent = SafeNormalize(i.tangentWS.xyz);
                     half3 strip = SafeNormalize(v + sun.direction);
                     half streak = dot(tangent, strip);
@@ -202,8 +240,16 @@ Shader "Rubber/Apricot Lit"
                 half nh = saturate(dot(n, SafeNormalize(v + sun.direction)));
                 half exponent = exp2(3 + 6 * _ClearCoatSmoothness);
                 half coat = _ClearCoatMask * (.044h + .13h * fresnel);
+                #if defined(_FINISH_MARBLE)
+                    coat *= 1.0h-.72h*wall;
+                #endif
                 half highlight = pow(nh, exponent) * (exponent + 2) * .125h;
-                direct += key * saturate(nl) * (brdf.specular * spec + coat * highlight);
+                half3 specularKey = key;
+                #if defined(_FINISH_MARBLE)
+                    specularKey = sun.color * sun.distanceAttenuation * sun.shadowAttenuation
+                                * ao.directAmbientOcclusion * shadowWeight;
+                #endif
+                direct += specularKey * saturate(nl) * (brdf.specular * spec + coat * highlight);
                 indirect += radiance * (specTint + coat);
                 #if defined(_ADDITIONAL_LIGHTS)
                     // URP's clustered light loop reads the screen UV and world position from inputData.
@@ -219,6 +265,7 @@ Shader "Rubber/Apricot Lit"
             }
             ENDHLSL
         }
+        UsePass "Universal Render Pipeline/Lit/Meta"
         UsePass "Universal Render Pipeline/Lit/ShadowCaster"
         UsePass "Universal Render Pipeline/Lit/DepthOnly"
         UsePass "Universal Render Pipeline/Lit/DepthNormals"

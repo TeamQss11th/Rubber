@@ -14,6 +14,8 @@ namespace Rubber.World
         public bool startAtNight=true;
         public Light[] sceneLights;
         public bool nightProbesReady;
+        [Tooltip("Use only when day and night bakes have identical renderer indices and UV transforms.")]
+        public bool sharedAtlasLayout;
         [Serializable] public struct BakedMap {public Texture2D color,direction,mask;}
         [Serializable] public struct BakedRenderer {public Renderer renderer;public int index;public Vector4 scaleOffset;}
         [Serializable] public struct BakedTerrain {public Terrain terrain;public int index;public Vector4 scaleOffset;}
@@ -30,6 +32,7 @@ namespace Rubber.World
         Terrain[] terrains;
         int[] terrainIndices;
         LightmapData[] dayMaps;
+        LightmapData[] sharedNightMaps;
         Material daySky,nightSky;
         AmbientMode dayAmbientMode;
         Color dayAmbientLight,daySkyColor,dayEquator,dayGround;
@@ -52,6 +55,9 @@ namespace Rubber.World
             rendererProbeUsage=renderers.Select(r=>r.lightProbeUsage).ToArray();
             terrainIndices=terrains.Select(t=>t.lightmapIndex).ToArray();
             dayMaps=LightmapSettings.lightmaps;
+            sharedNightMaps=sharedAtlasLayout && dayMaps.Length>0 && nightMaps.Length==dayMaps.Length && nightMaps.All(m=>m.color)
+                ? nightMaps.Select(m=>new LightmapData{lightmapColor=m.color,lightmapDir=m.direction,shadowMask=m.mask}).ToArray()
+                : null;
             if(sceneLights==null)sceneLights=Array.Empty<Light>();
             lightStates=sceneLights.Select(l=>l?new LightState{enabled=l.enabled,intensity=l.intensity,color=l.color}:default).ToArray();
             daySky=RenderSettings.skybox;dayAmbientMode=RenderSettings.ambientMode;dayAmbientLight=RenderSettings.ambientLight;
@@ -78,10 +84,17 @@ namespace Rubber.World
             if(!initialized || IsNight==night)return;
             if(night)
             {
-                foreach(var r in renderers)if(r){r.lightmapIndex=-1;r.lightProbeUsage=LightProbeUsage.BlendProbes;}
-                foreach(var t in terrains)if(t)t.lightmapIndex=-1;
-                LightmapSettings.lightmaps=Array.Empty<LightmapData>();
-                if(nightProbesReady && nightMaps.Length>0)
+                if(sharedNightMaps!=null)
+                    LightmapSettings.lightmaps=sharedNightMaps;
+                else
+                {
+                    foreach(var r in renderers)if(r){r.lightmapIndex=-1;r.lightProbeUsage=LightProbeUsage.BlendProbes;}
+                    foreach(var t in terrains)if(t)t.lightmapIndex=-1;
+                    LightmapSettings.lightmaps=Array.Empty<LightmapData>();
+                }
+                // The legacy atlas was baked before the island's villa meshes changed.
+                // Keep APV lighting, but never assign those UV rectangles to the new geometry.
+                if(sharedNightMaps==null && nightProbesReady && nightMaps.Length>0 && !TryGetComponent<IslandDayCycle>(out _))
                 {
                     LightmapSettings.lightmaps=nightMaps.Select(m=>new LightmapData{lightmapColor=m.color,lightmapDir=m.direction,shadowMask=m.mask}).ToArray();
                     foreach(var b in nightRenderers)if(b.renderer){b.renderer.lightmapIndex=b.index;if(!b.renderer.isPartOfStaticBatch)b.renderer.lightmapScaleOffset=b.scaleOffset;}
@@ -112,8 +125,11 @@ namespace Rubber.World
                 if(volume)volume.enabled=false;
                 if(nightProbesReady)ProbeReferenceVolume.instance.lightingScenario="Default";
                 LightmapSettings.lightmaps=dayMaps;
-                for(int i=0;i<renderers.Length;i++)if(renderers[i]){renderers[i].lightmapIndex=rendererIndices[i];if(!renderers[i].isPartOfStaticBatch)renderers[i].lightmapScaleOffset=rendererScaleOffsets[i];renderers[i].lightProbeUsage=rendererProbeUsage[i];}
-                for(int i=0;i<terrains.Length;i++)if(terrains[i]){terrains[i].lightmapIndex=terrainIndices[i];terrains[i].lightmapScaleOffset=terrainScaleOffsets[i];}
+                if(sharedNightMaps==null)
+                {
+                    for(int i=0;i<renderers.Length;i++)if(renderers[i]){renderers[i].lightmapIndex=rendererIndices[i];if(!renderers[i].isPartOfStaticBatch)renderers[i].lightmapScaleOffset=rendererScaleOffsets[i];renderers[i].lightProbeUsage=rendererProbeUsage[i];}
+                    for(int i=0;i<terrains.Length;i++)if(terrains[i]){terrains[i].lightmapIndex=terrainIndices[i];terrains[i].lightmapScaleOffset=terrainScaleOffsets[i];}
+                }
                 for(int i=0;i<sceneLights.Length;i++)if(sceneLights[i])
                 {sceneLights[i].enabled=lightStates[i].enabled;sceneLights[i].intensity=lightStates[i].intensity;sceneLights[i].color=lightStates[i].color;}
                 RenderSettings.skybox=daySky;RenderSettings.ambientMode=dayAmbientMode;RenderSettings.ambientLight=dayAmbientLight;
@@ -133,7 +149,9 @@ namespace Rubber.World
                     ProbeReferenceVolume.instance.lightingScenario=desired;
             }
             var keys=Keyboard.current;
-            if(Application.isFocused && keys!=null && keys.nKey.wasPressedThisFrame)SetNight(!IsNight);
+            if(Application.isFocused && keys!=null && keys.nKey.wasPressedThisFrame &&
+               !(TryGetComponent<IslandDayCycle>(out var cycle) && cycle.isActiveAndEnabled))
+                SetNight(!IsNight);
         }
         void OnDisable()
         {
