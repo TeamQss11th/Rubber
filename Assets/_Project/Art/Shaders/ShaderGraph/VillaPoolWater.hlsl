@@ -26,6 +26,30 @@ float2 VillaPoolPhaseNoise(float2 position)
     return lerp(lower, upper, blend.y);
 }
 
+// Smooth random height with analytic derivatives. Keep the gradient and the
+// parallax height on the same field, even when two wave fronts intersect.
+float3 VillaPoolHeight(float2 p, float2 axis, float stretch)
+{
+    float2 crossAxis = float2(-axis.y,axis.x)*stretch;
+    float2 uv = float2(dot(p,axis),dot(p,crossAxis));
+    float2 cell = floor(uv), f = frac(uv);
+    float2 u = f*f*f*(f*(6.0*f-15.0)+10.0);
+    float2 du = 30.0*f*f*(f-1.0)*(f-1.0);
+    float a = VillaPoolCellPhase(cell).x;
+    float b = VillaPoolCellPhase(cell+float2(1,0)).x;
+    float c = VillaPoolCellPhase(cell+float2(0,1)).x;
+    float d = VillaPoolCellPhase(cell+1).x;
+    float2 slope = du*float2(lerp(b-a,d-c,u.y),lerp(c-a,d-b,u.x));
+    return float3(axis*slope.x+crossAxis*slope.y,lerp(lerp(a,b,u.x),lerp(c,d,u.x),u.y)-.5);
+}
+
+float3 VillaPoolSwell(float2 p, float t, float2 energy)
+{
+    float3 broad = VillaPoolHeight(p+float2(.26,-.32)*t,float2(.72,1.53),.61);
+    float3 shortWave = VillaPoolHeight(p+float2(-.17,-.14)*t,float2(-2.35,1.08),.52);
+    return .066*energy.x*broad + .039*energy.y*shortWave;
+}
+
 void VillaPoolRipples_float(float3 PositionWS, float Strength, float Speed, out float2 Slope, out float3 NormalWS)
 {
     float2 p = PositionWS.xz;
@@ -47,6 +71,25 @@ void VillaPoolRipples_float(float3 PositionWS, float Strength, float Speed, out 
     // Refraction sees the broader displacement. Reflections also catch capillary waves.
     Slope = Strength * (.62 * swell + .30 * mid + .14 * fine);
     float2 reflectionSlope = Strength * (.53 * swell + .85 * mid + .73 * fine);
+#if !defined(SHADERGRAPH_PREVIEW)
+    // Preserve the original low-strength ripple profile used by the other pools.
+    float relief = smoothstep(.077,.12,Strength);
+    if (relief > 0)
+    {
+        float3 view = GetWorldSpaceNormalizeViewDir(PositionWS);
+        float2 packets = VillaPoolPhaseNoise(p*.32 + flow*.27 + float2(.094,-.12)*t);
+        float2 energy = .22 + 1.17*smoothstep(.16,.87,packets);
+        float2 waveUV = p + .43*flow + .056*swell;
+        float height = VillaPoolSwell(waveUV,t,energy).z;
+        float2 shift = view.xz * height / max(.36,abs(view.y));
+        float2 gradient = VillaPoolSwell(waveUV+shift*relief,t,energy).xy;
+        float2 shape = gradient * relief * (1.0-smoothstep(.14,.48,footprint));
+        float activity = lerp(1.0,.37+.45*(energy.x+energy.y),relief);
+        Slope *= activity;
+        Slope += shape*.86;
+        reflectionSlope = reflectionSlope * (1.0-.32*relief)*activity + shape*.85;
+    }
+#endif
     NormalWS = normalize(float3(-reflectionSlope.x, 1.0, -reflectionSlope.y));
 }
 
@@ -202,7 +245,10 @@ void VillaPoolOptics_float(float3 PositionWS, float3 NormalWS, float3 Background
 #endif
 
     // The tile image already contains scene lighting and fog. Caustics only brighten its lit areas.
-    float caustics = VillaPoolCaustics(FloorXZ, WaterDepth, sun.direction, Speed) * CausticStrength;
+    float surfaceGain = saturate((ReflectionStrength - 1.0) * .5);
+    float2 lens = VillaPoolPhaseNoise(FloorXZ*.74 + float2(.1,-.08)*(_Time.y*Speed))-.5;
+    float caustics = VillaPoolCaustics(FloorXZ + surfaceGain*.36*lens, WaterDepth, sun.direction, Speed) * CausticStrength;
+    caustics *= 1.0 + surfaceGain*(1.16*lens.y-.18);
     float sunPeak = max(sun.color.r, max(sun.color.g, sun.color.b));
     float3 sunHue = sun.color / max(0.0001, sunPeak);
     float3 sunColor = sun.color / (1.0 + 0.48 * sunPeak);
@@ -212,18 +258,28 @@ void VillaPoolOptics_float(float3 PositionWS, float3 NormalWS, float3 Background
     float NoV = saturate(dot(NormalWS, viewWS));
     float cosTransmitted = sqrt(1.0 - kVillaAirToWaterIOR * kVillaAirToWaterIOR * (1.0 - NoV * NoV));
     float opticalDepth = WaterDepth / cosTransmitted;
-    float3 transmittance = exp2(-opticalDepth * max(0.05, Density) * float3(0.86, 0.26, 0.18));
+    float3 absorption = lerp(float3(.86,.26,.18),float3(1.75,.18,.12),surfaceGain);
+    float3 transmittance = exp2(-opticalDepth * max(0.05, Density) * absorption);
     float3 scatter = tint * (0.025 + 0.29 * SceneReflection + 0.21 * sunColor * sunVisibility);
     float fog = ComputeFogFactor(TransformWorldToHClip(PositionWS).z);
     float3 body = tile * transmittance + MixFog(scatter, fog) * (1.0 - transmittance);
 
     float fresnel = VillaPoolFresnel(NoV, cosTransmitted) * .83;
+    // Steep crests catch the sky; the troughs retain the sharply refracted tile colour.
+    float grazing = 1.0 - NoV;
+    float crest = smoothstep(.025,.19,viewWS.y-NoV);
+    float bank = smoothstep(.012,.18,WaterDepth);
+    fresnel = lerp(fresnel, bank*saturate(.015 + .86*fresnel + .12*crest*grazing),surfaceGain);
     float4 screen = ComputeScreenPos(TransformWorldToHClip(PositionWS));
     float3 reflection = GlossyEnvironmentReflection(reflect(-viewWS, NormalWS), PositionWS,
         saturate(Roughness), 1.0, screen.xy / screen.w);
     reflection *= lerp(1.0, sunHue, 0.42 * smoothstep(0.0, 0.1, sunPeak * sun.distanceAttenuation));
+    float3 reflectedDir = reflect(-viewWS, NormalWS);
+    float3 sky = lerp(unity_FogColor.rgb * float3(.65,.96,1), float3(.08,.38,.64) * saturate(sunPeak),
+                      smoothstep(0,.48,reflectedDir.y));
+    reflection = lerp(reflection, sky, surfaceGain*(.12+.32*crest));
 
-    float3 probeComposite = lerp(body, MixFog(reflection, fog), fresnel * saturate(ReflectionStrength * SceneReflection));
+    float3 probeComposite = lerp(body, MixFog(reflection, fog), fresnel * saturate(saturate(ReflectionStrength) * SceneReflection));
     // Scene color includes atmospheric fog. Hit confidence lets the cubemap fill the missing regions.
     float3 screenComposite = lerp(body, ScreenReflection.rgb, fresnel * saturate(ReflectionStrength));
 
@@ -233,6 +289,7 @@ void VillaPoolOptics_float(float3 PositionWS, float3 NormalWS, float3 Background
     float specularLobe = width2 / max(width2, 1.0 - NoH * NoH * (1.0 - width2));
     float sheen = 0.07 * pow(saturate(SafeNormalize(sun.direction + viewWS).y), 92.0);
     float glint = sheen + 0.93 * specularLobe * specularLobe;
+    glint += surfaceGain * bank * (.11 * pow(NoH, 145) + 1.45 * pow(NoH, 1050));
     glint *= sunVisibility * smoothstep(0.0, 0.15, dot(sun.direction, NormalWS)) * SunGlintStrength;
     Color = lerp(probeComposite, screenComposite, ScreenReflection.a)
         + MixFogColor(sunColor * glint, float3(0.0, 0.0, 0.0), fog);
