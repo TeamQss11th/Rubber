@@ -10,12 +10,16 @@ internal sealed class IslandLawn
     readonly float[] heights, sand;
     readonly MeshCollider surface;
     readonly int lawnEnd;
+    readonly Texture2D shore;
     public readonly List<Vector3> centers = new();
     public int Blocks { get; private set; }
 
     public IslandLawn(MeshCollider ground, Transform floors, bool entireIsland)
     {
         surface = ground;
+        var lawn=ground.GetComponent<Renderer>().sharedMaterials[0];
+        if(lawn.HasProperty("_ShoreDistances") && lawn.IsKeywordEnabled("_SHORE_BLEND"))
+            shore=lawn.GetTexture("_ShoreDistances") as Texture2D;
         Bounds bounds = ground.bounds;
         left = Mathf.FloorToInt(bounds.min.x/Patch)*Patch;
         bottom = Mathf.FloorToInt(bounds.min.z/Patch)*Patch;
@@ -60,6 +64,7 @@ internal sealed class IslandLawn
             if (x>0) sand[i]=Mathf.Min(sand[i],sand[row-1]+1.4142f);
             if (x+1<width) sand[i]=Mathf.Min(sand[i],sand[row+1]+1.4142f);
         }
+        if (entireIsland) ExcludeBuildings(ground);
         var valid=new bool[heights.Length];
         var patches=new HashSet<Vector2Int>();
         foreach (var floor in floors.GetComponentsInChildren<MeshRenderer>())
@@ -71,7 +76,7 @@ internal sealed class IslandLawn
             for(int x=Mathf.Max(0,Mathf.RoundToInt((b.min.x-left)*Samples)); x<width && x<(b.max.x-left)*Samples-.5f; x++)
             {
                 int i=z*width+x;
-                if (heights[i]<b.max.y) continue;
+                if (heights[i]==0 || heights[i]<b.max.y) continue;
                 valid[i]=true;
                 planted=true;
                 patches.Add(new Vector2Int(x/(Samples*Patch),z/(Samples*Patch)));
@@ -90,6 +95,47 @@ internal sealed class IslandLawn
             centers.Add(new Vector3(left+(p.x+.5f)*Patch,2,bottom+(p.y+.5f)*Patch));
     }
 
+    // The lawn collider extends beneath buildings. Clear roots before creating any LOD.
+    void ExcludeBuildings(MeshCollider ground)
+    {
+        // OnEnable can run before Scene.GetRootGameObjects is available.
+        foreach (var renderer in Object.FindObjectsByType<MeshRenderer>())
+        {
+            if (!renderer.enabled || renderer.gameObject.scene!=ground.gameObject.scene) continue;
+            string name=renderer.name;
+            bool terrace=name=="Villa terraces - limestone and timber" || name=="Beach bar - level deck and steps";
+            bool roof=name.StartsWith("Roof") && !name.StartsWith("RoofLamp");
+            bool building=roof || name=="Floating roof" || name=="Foundation" ||
+                name=="Limestone sill" || name=="Stone plinth" || name=="PavillonOpen" ||
+                name=="PavillonC" || name=="Balcony canopy" || name.StartsWith("Placeholder Deck") ||
+                (name.StartsWith("Floor2x2") && renderer.transform.root.name=="Floor");
+            if (!building && !terrace) continue;
+            var b=renderer.bounds;
+            // The terrace is one disconnected mesh covering much of the map.
+            // Test its triangles instead of clearing the whole bounding rectangle.
+            Collider deck=terrace ? renderer.GetComponent<Collider>() : null;
+            if (terrace && !deck) continue;
+            float pad=terrace ? 0 : .42f;
+            int x0=Mathf.Max(0,Mathf.FloorToInt((b.min.x-left-pad)*Samples));
+            int x1=Mathf.Min(width,Mathf.CeilToInt((b.max.x-left+pad)*Samples));
+            int z0=Mathf.Max(0,Mathf.FloorToInt((b.min.z-bottom-pad)*Samples));
+            int z1=Mathf.Min(depth,Mathf.CeilToInt((b.max.z-bottom+pad)*Samples));
+            for (int z=z0;z<z1;z++)
+            for (int x=x0;x<x1;x++)
+            {
+                int i=z*width+x;
+                if (heights[i]==0) continue;
+                if (terrace)
+                {
+                    var origin=new Vector3(left+(x+.5f)/Samples,b.max.y+1,bottom+(z+.5f)/Samples);
+                    if (!deck.Raycast(new Ray(origin,Vector3.down),out var hit,b.size.y+2) ||
+                        hit.point.y<heights[i]-.06f) continue;
+                }
+                heights[i]=0;
+            }
+        }
+    }
+
     public bool Place(ref Vector3 root, float roll, float fade, out float scale)
     {
         scale=1;
@@ -98,7 +144,19 @@ internal sealed class IslandLawn
         int i=z*width+x;
         if (heights[i]==0) return false;
         float growth=Mathf.SmoothStep(0,1,sand[i]/(Samples*Mathf.Max(.1f,fade)));
-        if (roll > Mathf.Lerp(.035f,1,growth)) return false;
+        if(shore && growth>0)
+        {
+            Color distances=shore.GetPixelBilinear(root.x/224f+.5f,root.z/224f+.5f);
+            float margin=distances.g*8;
+            growth=Mathf.Min(growth,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.68f,3.55f,distances.b*8)));
+            if(margin<2.6f || growth<1)
+            {
+                float variation=Mathf.PerlinNoise(root.x*.86f+72,root.z*.86f+50)-.5f;
+                float rock=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.1f,1.94f,margin+variation*1.22f));
+                growth=Mathf.Min(rock,Mathf.Clamp01(growth+variation*growth*(1-growth)*2));
+            }
+        }
+        if ((shore && growth<.07f) || roll > Mathf.Lerp(shore?0:.035f,1,growth)) return false;
         scale=Mathf.Lerp(.18f,1,growth);
         // Resolve the exact slope and reject roots across a material seam.
         var ray=new Ray(new Vector3(root.x,heights[i]+1,root.z),Vector3.down);

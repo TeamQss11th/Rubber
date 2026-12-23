@@ -4,6 +4,10 @@ Shader "Rubber/Meadow"
  {
     _Root("Root",Color)=(.14,.31,.075,1)
     _Tip("Tip",Color)=(.74,.88,.32,1)
+    _DeepTip("Deep green",Color)=(.25,.63,.32,1)
+    _DryTip("Sun-dried grass",Color)=(.76,.735,.34,1)
+    _Variation("Colour variation",Range(0,1))=.92
+    _HeightSpread("Height variation",Range(0,1))=.85
  }
  SubShader
  {
@@ -19,10 +23,13 @@ Shader "Rubber/Meadow"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         CBUFFER_START(UnityPerMaterial)
         float4 _Root, _Tip, _Trail[9];
+        float4 _DeepTip, _DryTip;
+        float _Variation, _HeightSpread;
         float4 _Flow, _Waves;
         float4 _FadeRanges, _LodView;
         float _Wind, _Radius;
         CBUFFER_END
+        float _IslandNight;
 
         float hash(float2 p)
         {
@@ -42,7 +49,8 @@ Shader "Rubber/Meadow"
         {
             V o;
             float3 p=TransformObjectToWorld(pos);
-            float2 x=p.xz;
+            // Island preview meshes also carry roots, even with distance fading off.
+            float2 x=any(root.xy!=0) ? root.xy : p.xz;
             float seed=uv.x, t=uv.y;
             float lod=0;
             if (_FadeRanges.w>0)
@@ -59,6 +67,15 @@ Shader "Rubber/Meadow"
                 x=root.xy;
             }
             float patchColor=noise(x*.54);
+            // Keep the same palette and silhouette across LODs and wind phases.
+            float meadow=noise(float2(x.x*.13+x.y*.09,x.y*.13-x.x*.09)+17.3);
+            float vigor=smoothstep(.24,.76,meadow*.62+patchColor*.38);
+            float2 blade=frac(seed*float2(73.37,157.63));
+            float growth=lerp(.62,1.27,vigor)+.62*(blade.x-.5);
+            float heightScale=lerp(1,growth,_HeightSpread);
+            p.xz=x+(p.xz-x)*lerp(1,heightScale,.36);
+            p.y+=uv.z*(heightScale-1);
+            uv.z*=heightScale;
             float2 flow=(x-_Flow.zw)*_Waves.x;
             float gust=_Waves.y*smoothstep(.22,.83,noise(flow*float2(.65,.35))*.78+noise(flow*1.4)*.22);
             float2 lean=float2(cos(seed*6.28),sin(seed*6.28))*.26;
@@ -79,16 +96,22 @@ Shader "Rubber/Meadow"
             p.y-=uv.z*min(.9,dot(bend,bend)*.78+push*.24*t);
             o.world=p;
             o.clipPos=TransformWorldToHClip(p);
-            float light=.54+.47*patchColor+.22*seed+.33*gust*_Wind;
-            o.color=lerp(_Root.rgb,_Tip.rgb,t*(.48+.44*t))*light*(1-.57*push);
-            o.color.b+=.028*(1-patchColor)*t;
+            float light=.83+.13*patchColor+.10*blade.x+.08*gust*_Wind;
+            // Keep the broad colour gradient independent of the steeper height curve.
+            float hue=saturate(.76*meadow+.24*patchColor+.12*(blade.y-.5));
+            half3 tip=lerp(lerp(_DryTip.rgb,_Tip.rgb,hue),
+                           lerp(_Tip.rgb,_DeepTip.rgb,hue),hue);
+            half3 baseTint=_Root.rgb*lerp(half3(2.3,.88,.38),half3(.58,.72,.78),hue);
+            half3 rootTint=lerp(_Root.rgb,baseTint,_Variation);
+            o.color=lerp(rootTint,lerp(_Tip.rgb,tip,_Variation),t*(.48+.44*t))*light*(1-.57*push);
             if (_LodView.w>0) o.color=half3(saturate(lod*2),saturate(2-lod*2),0);
             return o;
         }
         half4 frag(V i):SV_Target
         {
             Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
-            return half4(i.color*(half3(.32,.38,.42)+.72*sun.color*sun.shadowAttenuation),1);
+            half3 fill=lerp(half3(.32,.38,.42),half3(.018,.038,.093),_IslandNight);
+            return half4(i.color*(fill+.72*sun.color*sun.shadowAttenuation),1);
         }
         ENDHLSL
     }
