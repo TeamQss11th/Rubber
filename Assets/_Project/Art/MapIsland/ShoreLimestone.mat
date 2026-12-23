@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ShoreLimestone
+  m_Shader: {fileID: 4800000, guid: af07ad9626ddaec4ea64318a5b41a856, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _SHORE_BLEND
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Grain:
+        m_Texture: {fileID: 2800000, guid: a5ba8b42bfbd8d3459385b6ed22818d6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sand:
+        m_Texture: {fileID: 2800000, guid: 37ed0013efb3ca44ca2e948391c42962, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShoreDistances:
+        m_Texture: {fileID: 2800000, guid: 0308403b332e97a479105b05edf526ce, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShoreGrass:
+        m_Texture: {fileID: 2800000, guid: 45d7f93439c9a224aa06a5d516a6326e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Stone:
+        m_Texture: {fileID: 2800000, guid: a5ba8b42bfbd8d3459385b6ed22818d6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Cull: 0
+    - _Relief: 1
+    - _Scale: 5.8
+    - _Sea: -0.7
+    m_Colors:
+    - _BaseColor: {r: 0.76, g: 0.674, b: 0.56499994, a: 1}
+    - _ShoreTint: {r: 3.0092943, g: 4.851304, b: 1.1133108, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

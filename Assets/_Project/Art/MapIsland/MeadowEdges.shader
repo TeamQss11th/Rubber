@@ -5,6 +5,8 @@ Shader "Finduck/Meadow Edges"
         _BaseMap("Grass", 2D) = "white" {}
         _BaseColor("Grass tint", Color) = (1,1,1,1)
         _Sand("Sand", 2D) = "white" {}
+        _ShoreDistances("Shore distances", 2D) = "white" {}
+        _Grain("Coast grain", 2D) = "gray" {}
         _RockTint("Rock tint", Color) = (1,1,1,1)
         _WalkTint("Walk tint", Color) = (1,1,1,1)
         _Smoothness("Smoothness", Range(0,1)) = 0
@@ -18,11 +20,14 @@ Shader "Finduck/Meadow Edges"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma shader_feature_local_fragment _SHORE_BLEND
             #pragma multi_compile_fog
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "ShoreMix.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Sand); SAMPLER(sampler_Sand);
             CBUFFER_START(UnityPerMaterial)
@@ -59,9 +64,19 @@ Shader "Finduck/Meadow Edges"
                 lighting.viewDirectionWS=GetWorldSpaceNormalizeViewDir(input.world);
                 lighting.shadowCoord=TransformWorldToShadowCoord(input.world);
                 lighting.bakedGI=SampleSH(lighting.normalWS);
+                #if defined(_SHORE_BLEND) && (defined(PROBE_VOLUMES_L1) || defined(PROBE_VOLUMES_L2))
+                    lighting.bakedGI=SampleProbeVolumePixel(lighting.bakedGI,GetAbsolutePositionWS(input.world),
+                        lighting.normalWS,lighting.viewDirectionWS,input.clipPos.xy);
+                #endif
+                lighting.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(input.clipPos);
                 lighting.shadowMask=half4(1,1,1,1);
                 SurfaceData surface=(SurfaceData)0;
                 surface.albedo=grass*saturate(1-w.r-w.g-w.b)+edge;
+                #if defined(_SHORE_BLEND)
+                    half rockWeight;
+                    half3 mixed=ShoreMix(input.world,grass,sand,half3(.47,.373,.27),lighting.normalWS.y,rockWeight);
+                    surface.albedo=lerp(mixed,sand*_WalkTint.rgb,w.b);
+                #endif
                 surface.occlusion=1;
                 surface.alpha=1;
                 surface.smoothness=_Smoothness;
