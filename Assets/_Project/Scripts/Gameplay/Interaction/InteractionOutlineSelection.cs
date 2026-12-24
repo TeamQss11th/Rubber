@@ -12,7 +12,8 @@ namespace Rubber.Gameplay.Interaction
         public static void SetTarget(Component target)
         {
             selectedRenderers = target
-                ? target.GetComponentsInChildren<Renderer>(true)
+                ? System.Array.FindAll(target.GetComponentsInChildren<Renderer>(true),
+                    renderer => renderer is not ParticleSystemRenderer)
                 : System.Array.Empty<Renderer>();
         }
 
