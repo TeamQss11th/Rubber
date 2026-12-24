@@ -89,6 +89,12 @@ namespace Rubber.Gameplay.Ducks.Traits
             return executed;
         }
 
+        private void OnDestroy()
+        {
+            foreach (var runtime in runtimeTraits)
+                (runtime.Trait as System.IDisposable)?.Dispose();
+        }
+
         private void FixedUpdate()
         {
             if (!initialized)
