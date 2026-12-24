@@ -84,8 +84,12 @@ namespace Rubber.Gameplay.Player
                 flashlight.Toggle();
             if (interact.WasPressedThisFrame())
                 TryInteract();
-            if (drop.WasPressedThisFrame() && duckCarrier)
-                duckCarrier.TryDrop();
+            if (duckCarrier)
+            {
+                if (drop.WasPressedThisFrame()) duckCarrier.BeginRelease();
+                else duckCarrier.UpdateCharge(Time.deltaTime);
+                if (drop.WasReleasedThisFrame()) duckCarrier.FinishRelease();
+            }
         }
 
         private void OnMove(InputAction.CallbackContext context)
@@ -104,6 +108,7 @@ namespace Rubber.Gameplay.Player
             Cursor.lockState = value ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !value;
             if (!value) movement.ClearInput();
+            if (!value && duckCarrier) duckCarrier.CancelRelease();
         }
         private void OnApplicationFocus(bool focused) { if (!focused) SetCapture(false); }
         private void OnDisable()

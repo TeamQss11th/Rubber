@@ -65,11 +65,23 @@ namespace Rubber.Gameplay.Ducks
             transform.SetParent(anchor, true);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
+            EndThrow();
             carrier = newCarrier;
             return true;
         }
 
-        internal void ReleaseAt(Vector3 position, Quaternion rotation)
+        internal float HoverResumeTime { get; private set; }
+        internal bool IsThrown { get; private set; }
+        internal event System.Action<Collision> ThrowCollision;
+
+        internal void EndThrow() => IsThrown = false;
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (IsThrown) ThrowCollision?.Invoke(collision);
+        }
+
+        internal void ReleaseAt(Vector3 position, Quaternion rotation, Vector3 launchVelocity = default)
         {
             if (!carrier) return;
 
@@ -79,7 +91,9 @@ namespace Rubber.Gameplay.Ducks
             body.rotation = rotation;
             body.isKinematic = false;
             body.useGravity = true;
-            body.linearVelocity = Vector3.zero;
+            body.linearVelocity = launchVelocity;
+            IsThrown = launchVelocity.sqrMagnitude > 0f;
+            HoverResumeTime = IsThrown ? Time.time + .25f : 0f;
             body.angularVelocity = Vector3.zero;
             body.interpolation = releasedInterpolation;
             for (int i = 0; i < duckColliders.Length; i++)

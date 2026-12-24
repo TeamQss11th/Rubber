@@ -13,6 +13,14 @@ namespace Rubber.Gameplay.Ducks
         [SerializeField, Range(0f, 75f)] private float fixedDropDistancePitch = 30f;
         [SerializeField] private LayerMask dropSurfaceLayers = Physics.DefaultRaycastLayers;
 
+        [Header("Charged throw")]
+        [SerializeField, Min(.05f)] private float chargeDelay = .25f;
+        [SerializeField, Min(.05f)] private float chargeDuration = 1.25f;
+        [SerializeField, Min(0)] private float minThrowSpeed = 4f;
+        [SerializeField, Min(0)] private float maxThrowSpeed = 14f;
+        private float heldTime;
+        private bool preparingRelease;
+
         private Transform holdAnchor;
         private RubberDuckInteractable heldDuck;
         private RubberDuckTraitController heldTraitController;
@@ -66,7 +74,47 @@ namespace Rubber.Gameplay.Ducks
                    heldTraitController.TryInteract(gameObject);
         }
 
+        public bool IsCharging => preparingRelease && heldDuck && heldTime >= chargeDelay;
+        public float Charge => Mathf.Clamp01((heldTime - chargeDelay) / chargeDuration);
+
+        public void BeginRelease()
+        {
+            if (!isActiveAndEnabled || !heldDuck || preparingRelease) return;
+            preparingRelease = true;
+            heldTime = 0f;
+        }
+
+        public void UpdateCharge(float deltaTime)
+        {
+            if (!preparingRelease || !heldDuck) return;
+            heldTime += deltaTime;
+        }
+
+        public bool FinishRelease()
+        {
+            if (!preparingRelease) return false;
+            float speed = heldTime < chargeDelay ? 0f :
+                Mathf.Lerp(Mathf.Min(minThrowSpeed, maxThrowSpeed), maxThrowSpeed, Charge);
+            CancelRelease();
+            return TryRelease(speed);
+        }
+
+        public void CancelRelease()
+        {
+            if (!preparingRelease) return;
+            preparingRelease = false;
+            heldTime = 0f;
+        }
+
+        private void OnDisable() => CancelRelease();
+
         public bool TryDrop()
+        {
+            CancelRelease();
+            return TryRelease(0f);
+        }
+
+        private bool TryRelease(float speed)
         {
             if (!isActiveAndEnabled || !heldDuck) return false;
 
@@ -92,13 +140,15 @@ namespace Rubber.Gameplay.Ducks
             RubberDuckInteractable duck = heldDuck;
             heldDuck = null;
             heldTraitController = null;
-            duck.ReleaseAt(dropPosition, Quaternion.LookRotation(towardPlayer, Vector3.up));
+            Quaternion rotation = speed > 0f ? view.rotation : Quaternion.LookRotation(towardPlayer, Vector3.up);
+            duck.ReleaseAt(dropPosition, rotation, forward * speed);
             return true;
         }
 
         internal void Forget(RubberDuckInteractable duck)
         {
             if (heldDuck != duck) return;
+            CancelRelease();
             heldDuck = null;
             heldTraitController = null;
         }
