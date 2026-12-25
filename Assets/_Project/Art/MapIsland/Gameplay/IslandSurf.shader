@@ -58,6 +58,10 @@ Shader "Finduck/Island Surf"
             half4 Frag(V i):SV_Target
             {
                 float2 p=i.world.xz;
+                // The sea plane extends inland. Keep it out of both descending grotto passages.
+                float2 garden=p-float2(-24,73.5);
+                float2 coast=p-float2(-29,-45);
+                clip(min(dot(garden,garden),dot(coast,coast))-81.0);
                 float t=_Time.y;
                 float d=i.surf.x;
                 float2 q=float2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y);

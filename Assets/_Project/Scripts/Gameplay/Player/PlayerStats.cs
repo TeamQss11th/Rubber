@@ -20,6 +20,8 @@ namespace Rubber.Gameplay.Player
         [SerializeField, Range(0f, 0.5f)] private float stepHeight = 0.3f;
         [SerializeField, Range(0f, 80f)] private float maxSlopeAngle = 50f;
         [SerializeField] private LayerMask groundMask = ~4;
+        [Tooltip("World-space area where the cave continues below the normal fall reset height.")]
+        [SerializeField] private Bounds undergroundBounds;
 
         [Header("Interaction")]
         [SerializeField, Min(0.1f)] private float interactionDistance = 4.5f;
@@ -34,6 +36,8 @@ namespace Rubber.Gameplay.Player
         public float StepHeight => stepHeight;
         public float MaxSlopeAngle => maxSlopeAngle;
         public LayerMask GroundMask => groundMask;
+        public bool ShouldRespawn(Vector3 position) =>
+            position.y < -15f && !undergroundBounds.Contains(position);
         public float InteractionDistance => interactionDistance;
     }
 }

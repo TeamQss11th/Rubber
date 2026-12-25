@@ -5,6 +5,8 @@ Shader "Finduck/Meadow Edges"
         _BaseMap("Grass", 2D) = "white" {}
         _BaseColor("Grass tint", Color) = (1,1,1,1)
         _Sand("Sand", 2D) = "white" {}
+        [Toggle(_WALK_EDGES)] _WalkEdges("Blend island paths", Float) = 0
+        [NoScaleOffset] _WalkMask("Path, meadow, paving", 2D) = "black" {}
         _ShoreDistances("Shore distances", 2D) = "white" {}
         _Grain("Coast grain", 2D) = "gray" {}
         _RockTint("Rock tint", Color) = (1,1,1,1)
@@ -21,6 +23,7 @@ Shader "Finduck/Meadow Edges"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local_fragment _SHORE_BLEND
+            #pragma shader_feature_local_fragment _WALK_EDGES
             #pragma multi_compile_fog
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
@@ -28,6 +31,7 @@ Shader "Finduck/Meadow Edges"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "ShoreMix.hlsl"
+            TEXTURE2D(_WalkMask); SAMPLER(sampler_WalkMask);
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Sand); SAMPLER(sampler_Sand);
             CBUFFER_START(UnityPerMaterial)
@@ -76,6 +80,16 @@ Shader "Finduck/Meadow Edges"
                     half rockWeight;
                     half3 mixed=ShoreMix(input.world,grass,sand,half3(.47,.373,.27),lighting.normalWS.y,rockWeight);
                     surface.albedo=lerp(mixed,sand*_WalkTint.rgb,w.b);
+                    #if defined(_WALK_EDGES)
+                        // GameplayScene mask covers [-96,96] in world XZ at 8 samples/m.
+                        half3 coverage=SAMPLE_TEXTURE2D(_WalkMask,sampler_WalkMask,input.world.xz/192+.5).rgb;
+                        half grit=SAMPLE_TEXTURE2D(_Grain,sampler_Grain,input.world.xz*.57).b-.5;
+                        half trail=smoothstep(.06,.94,coverage.r+grit*.24);
+                        half apron=smoothstep(.015,.55,coverage.b+grit*.08);
+                        half3 dust=sand*_WalkTint.rgb;
+                        half3 verge=lerp(mixed,dust*half3(.74,.65,.52),apron*.66);
+                        surface.albedo=lerp(verge,dust,trail);
+                    #endif
                 #endif
                 surface.occlusion=1;
                 surface.alpha=1;

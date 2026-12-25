@@ -112,7 +112,7 @@ namespace Rubber.Gameplay.Player
                 direction.sqrMagnitude > 0.001f && horizontalVelocity.sqrMagnitude > 0.001f)
                 TryStep(horizontalVelocity * Time.fixedDeltaTime);
 
-            if (body.position.y < -15f)
+            if (stats.ShouldRespawn(body.position))
             {
                 body.position = spawnPosition;
                 body.linearVelocity = Vector3.zero;

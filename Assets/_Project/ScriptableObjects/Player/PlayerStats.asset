@@ -24,4 +24,7 @@ MonoBehaviour:
   groundMask:
     serializedVersion: 2
     m_Bits: 51
+  undergroundBounds:
+    m_Center: {x: 14, y: -22, z: 10}
+    m_Extent: {x: 32, y: 8, z: 31}
   interactionDistance: 4.5
