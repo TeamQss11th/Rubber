@@ -21,7 +21,7 @@ namespace Rubber.Gameplay.Interaction
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
 
-            if (!carrier) carrier = FindFirstObjectByType<PlayerDuckCarrier>();
+            if (!carrier) carrier = FindAnyObjectByType<PlayerDuckCarrier>();
             CreateImage("Interaction Center Dot", size, color);
             if (!carrier) return;
 
