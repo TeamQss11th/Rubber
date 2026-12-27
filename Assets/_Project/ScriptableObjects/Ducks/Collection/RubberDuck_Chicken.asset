@@ -19,5 +19,6 @@ MonoBehaviour:
   uniqueSound: {fileID: 0}
   heldPositionOffset: {x: 0, y: -0.06, z: 0.05}
   heldEulerAngleOffset: {x: 0, y: 0, z: 0}
+  useUprightStabilization: 0
   traitTypes:
   - 12

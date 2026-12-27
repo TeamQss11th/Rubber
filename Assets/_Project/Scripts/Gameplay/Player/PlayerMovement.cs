@@ -56,12 +56,17 @@ namespace Rubber.Gameplay.Player
         {
             stepDownDelay = Mathf.Max(0f, stepDownDelay - Time.fixedDeltaTime);
             bool hasMoveInput = moveInput.sqrMagnitude > .001f;
+            Vector3 forward = Vector3.ProjectOnPlane(view ? view.forward : transform.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3 direction = forward * moveInput.y + right * moveInput.x;
             Vector3 bottom = body.position + capsule.center - Vector3.up * (capsule.height * 0.5f - capsule.radius);
-            IsGrounded = body.linearVelocity.y <= 0.1f &&
+            bool followEdge = body.linearVelocity.y <= .1f &&
+                body.linearVelocity.y >= -.6f && HasEdgeSupport(bottom, direction.normalized);
+            IsGrounded = followEdge || (body.linearVelocity.y <= 0.1f &&
                 Physics.SphereCast(bottom + Vector3.up * 0.05f, capsule.radius * 0.95f,
                     Vector3.down, out RaycastHit ground, 0.13f, stats.GroundMask, QueryTriggerInteraction.Ignore) &&
-                Vector3.Angle(ground.normal, Vector3.up) <= stats.MaxSlopeAngle;
-            if (hasMoveInput && stepDownDelay <= 0f && !jumpRequested && body.linearVelocity.y <= .1f &&
+                Vector3.Angle(ground.normal, Vector3.up) <= stats.MaxSlopeAngle);
+            if (!followEdge && hasMoveInput && stepDownDelay <= 0f && !jumpRequested && body.linearVelocity.y <= .1f &&
                 (IsGrounded || coyoteTimeRemaining > 0f))
                 IsGrounded |= TryStepDown();
             if (IsGrounded)
@@ -69,9 +74,6 @@ namespace Rubber.Gameplay.Player
             else
                 coyoteTimeRemaining = Mathf.Max(0f, coyoteTimeRemaining - Time.fixedDeltaTime);
 
-            Vector3 forward = Vector3.ProjectOnPlane(view ? view.forward : transform.forward, Vector3.up).normalized;
-            Vector3 right = Vector3.Cross(Vector3.up, forward);
-            Vector3 direction = forward * moveInput.y + right * moveInput.x;
             Vector3 currentHorizontal = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
             Vector3 targetHorizontal = direction * stats.MoveSpeed;
             float speedChange = direction.sqrMagnitude > 0.001f ? stats.Acceleration : stats.Deceleration;
@@ -97,6 +99,12 @@ namespace Rubber.Gameplay.Player
                     stats.RisingGravityMultiplier * stats.JumpHeight);
                 IsGrounded = false;
                 coyoteTimeRemaining = 0f;
+            }
+            else if (followEdge)
+            {
+                // Keep gravity from rolling the rounded foot off the lip.
+                velocity.y = 0f;
+                if (body.useGravity) body.AddForce(-Physics.gravity, ForceMode.Acceleration);
             }
             else if (!IsGrounded)
             {
@@ -188,6 +196,32 @@ namespace Rubber.Gameplay.Player
                 return true;
             }
             return false;
+        }
+
+        private bool HasEdgeSupport(Vector3 bottom, Vector3 direction)
+        {
+            // The rounded foot can overlap a lip even after the short ground cast misses.
+            float radius = capsule.radius;
+            if (!Physics.SphereCast(bottom + Vector3.up * .05f, radius, Vector3.down,
+                    out var hit, radius + .05f, stats.GroundMask, QueryTriggerInteraction.Ignore) ||
+                hit.rigidbody) return false;
+
+            Vector3 inward = Vector3.ProjectOnPlane(hit.point - bottom, Vector3.up);
+            float reach = inward.magnitude;
+            if (reach < .002f || reach > radius * .95f) return false;
+            inward /= reach;
+            // Allow a shallow approach while turning along the lip, but not a crossing.
+            if (Mathf.Abs(Vector3.Dot(inward, direction)) > .5f) return false;
+
+            // Check the flat top beside the foot, not the slanted contact normal at the lip.
+            Vector3 foot = bottom - Vector3.up * radius;
+            Vector3 probe = hit.point + inward * .015f;
+            if (!Physics.Raycast(probe + Vector3.up * .04f, Vector3.down, out var top, .08f,
+                    stats.GroundMask, QueryTriggerInteraction.Ignore) ||
+                top.collider != hit.collider || top.normal.y < .999f) return false;
+
+            float gap = foot.y - top.point.y;
+            return gap >= -.02f && gap <= .02f;
         }
 
         private bool TryStepDown()

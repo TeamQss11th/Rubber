@@ -18,11 +18,35 @@ namespace Rubber.Gameplay.Ducks
 
         public bool IsHeld => carrier;
         public bool IsReturned => isReturned;
+        internal float FloatDepth { get; set; } = .045f;
+        internal bool IsHovering { get; set; }
         public RubberDuckData Data => data;
 
         public void Configure(RubberDuckData duckData) => data = duckData;
 
         private void Awake() => body = GetComponent<Rigidbody>();
+
+        internal void StabilizeUpright()
+        {
+            if (IsHeld || body.isKinematic) return;
+            if (data && !data.UseUprightStabilization) return;
+
+            Vector3 up = body.rotation * Vector3.up;
+            Vector3 axis = Vector3.Cross(up, Vector3.up);
+            float sin = axis.magnitude;
+            float angle = Mathf.Atan2(sin, up.y);
+            // At exactly 180 degrees either horizontal axis can start the recovery.
+            axis = sin > .0001f ? axis / sin : Vector3.right;
+            if (sin <= .0001f && up.y > 0f) angle = 0f;
+
+            // Keep yaw free, damping only pitch and roll.
+            Vector3 tiltVelocity = Vector3.ProjectOnPlane(body.angularVelocity, Vector3.up);
+            float spring = IsHovering ? 100f : 49f;
+            float damping = IsHovering ? 19f : 11f;
+            float maxAcceleration = IsHovering ? 60f : 32f;
+            Vector3 correction = axis * Mathf.Min(angle * spring, maxAcceleration);
+            body.AddTorque(correction - tiltVelocity * damping, ForceMode.Acceleration);
+        }
 
         private void Start()
         {
@@ -65,11 +89,23 @@ namespace Rubber.Gameplay.Ducks
             transform.SetParent(anchor, true);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
+            EndThrow();
             carrier = newCarrier;
             return true;
         }
 
-        internal void ReleaseAt(Vector3 position, Quaternion rotation)
+        internal float HoverResumeTime { get; private set; }
+        internal bool IsThrown { get; private set; }
+        internal event System.Action<Collision> ThrowCollision;
+
+        internal void EndThrow() => IsThrown = false;
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (IsThrown) ThrowCollision?.Invoke(collision);
+        }
+
+        internal void ReleaseAt(Vector3 position, Quaternion rotation, Vector3 launchVelocity = default)
         {
             if (!carrier) return;
 
@@ -79,7 +115,9 @@ namespace Rubber.Gameplay.Ducks
             body.rotation = rotation;
             body.isKinematic = false;
             body.useGravity = true;
-            body.linearVelocity = Vector3.zero;
+            body.linearVelocity = launchVelocity;
+            IsThrown = launchVelocity.sqrMagnitude > 0f;
+            HoverResumeTime = IsThrown ? Time.time + .25f : 0f;
             body.angularVelocity = Vector3.zero;
             body.interpolation = releasedInterpolation;
             for (int i = 0; i < duckColliders.Length; i++)

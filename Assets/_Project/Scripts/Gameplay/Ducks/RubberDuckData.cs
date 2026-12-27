@@ -22,6 +22,9 @@ namespace Rubber.Gameplay.Ducks
         [SerializeField] private Vector3 heldPositionOffset = Vector3.zero;
         [SerializeField] private Vector3 heldEulerAngleOffset = Vector3.zero;
 
+        [Header("Physics")]
+        [SerializeField] private bool useUprightStabilization = true;
+
         [Header("Traits")]
         [SerializeField] private List<RubberDuckTraitType> traitTypes = new();
 
@@ -32,6 +35,7 @@ namespace Rubber.Gameplay.Ducks
         public AudioClip UniqueSound => uniqueSound;
         public Vector3 HeldPositionOffset => heldPositionOffset;
         public Vector3 HeldEulerAngleOffset => heldEulerAngleOffset;
+        public bool UseUprightStabilization => useUprightStabilization;
         public IReadOnlyList<RubberDuckTraitType> TraitTypes => traitTypes;
     }
 }
