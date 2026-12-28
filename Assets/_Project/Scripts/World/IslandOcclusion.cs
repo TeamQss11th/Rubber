@@ -6,6 +6,8 @@ namespace Rubber.World
     public sealed class IslandOcclusion : MonoBehaviour
     {
         public OcclusionArea[] areas;
+        [Tooltip("World-space openings where baked visibility misses sightlines through gaps.")]
+        public Bounds[] exclusions;
         Camera view;
         bool original;
         bool inside;
@@ -31,6 +33,16 @@ namespace Rubber.World
                     if (!inside) bounds.Expand(-1f);
                     if (!bounds.Contains(transform.position)) continue;
                     next = true;
+                    break;
+                }
+            if (next && exclusions != null)
+                foreach (var exclusion in exclusions)
+                {
+                    var bounds = exclusion;
+                    // Stay out of baked culling until the camera has cleared the landing.
+                    if (!inside) bounds.Expand(1f);
+                    if (!bounds.Contains(transform.position)) continue;
+                    next = false;
                     break;
                 }
             inside = next;
