@@ -63,14 +63,14 @@ public class GameSettingsUI : MonoBehaviour
         BuildResolutionOptions();
         ConnectEvents();
         settingsPanel.SetActive(false);
-        quitConfirmPanel.SetActive(false);
+        if (quitConfirmPanel) quitConfirmPanel.SetActive(false);
         controlKeyBackground.SetActive(false);
         uiBackground.SetActive(false);
     }
 
     private void ConnectEvents()
     {
-        openButton.onClick.AddListener(OpenSettings);
+        if (openButton) openButton.onClick.AddListener(OpenSettings);
         closeButton.onClick.AddListener(CloseSettings);
         if (applyButton != null)
             applyButton.onClick.AddListener(ApplySettings);
@@ -81,9 +81,9 @@ public class GameSettingsUI : MonoBehaviour
         sensitivitySlider.onValueChanged.AddListener(_ => ApplySettings());
         fullScreenToggle.onValueChanged.AddListener(_ => ApplySettings());
         resolutionDropdown.onValueChanged.AddListener(_ => ApplySettings());
-        quitButton.onClick.AddListener(OpenQuitConfirm);
-        confirmQuitButton.onClick.AddListener(QuitGame);
-        cancelQuitButton.onClick.AddListener(CloseQuitConfirm);
+        if (quitButton) quitButton.onClick.AddListener(OpenQuitConfirm);
+        if (confirmQuitButton) confirmQuitButton.onClick.AddListener(QuitGame);
+        if (cancelQuitButton) cancelQuitButton.onClick.AddListener(CloseQuitConfirm);
         controlKeyButton.onClick.AddListener(ToggleControlKeyBackground);
     }
 
@@ -96,18 +96,24 @@ public class GameSettingsUI : MonoBehaviour
         }
 
         if (controlKeyBackground.activeSelf && Time.frameCount > controlKeyOpenedFrame && AnyInputPressed())
-            controlKeyBackground.SetActive(false);
+            HideControlKeys();
     }
 
     private void CloseTopUI()
     {
-        if (controlKeyBackground.activeSelf)
+        if (resolutionDropdown && resolutionDropdown.IsExpanded)
         {
-            controlKeyBackground.SetActive(false);
+            resolutionDropdown.Hide();
             return;
         }
 
-        if (quitConfirmPanel.activeSelf)
+        if (controlKeyBackground.activeSelf)
+        {
+            HideControlKeys();
+            return;
+        }
+
+        if (quitConfirmPanel && quitConfirmPanel.activeSelf)
         {
             CloseQuitConfirm();
             return;
@@ -196,9 +202,18 @@ public class GameSettingsUI : MonoBehaviour
     {
         uiBackground.SetActive(true);
         settingsPanel.SetActive(true);
+        if (managedByGameFlow) masterVolumeSlider.Select();
     }
 
     public void CloseSettings()
+    {
+        if (settingsPanel.activeInHierarchy && settingsPanel.TryGetComponent(out Rubber.UI.PoolMenuDrawer drawer))
+            drawer.Close(FinishCloseSettings);
+        else
+            FinishCloseSettings();
+    }
+
+    private void FinishCloseSettings()
     {
         settingsPanel.SetActive(false);
         controlKeyBackground.SetActive(false);
@@ -208,11 +223,22 @@ public class GameSettingsUI : MonoBehaviour
 
     public void ToggleControlKeyBackground()
     {
-        bool shouldOpen = !controlKeyBackground.activeSelf;
-        controlKeyBackground.SetActive(shouldOpen);
+        if (controlKeyBackground.activeSelf)
+        {
+            HideControlKeys();
+            return;
+        }
 
-        if (shouldOpen)
-            controlKeyOpenedFrame = Time.frameCount;
+        controlKeyBackground.SetActive(true);
+        controlKeyOpenedFrame = Time.frameCount;
+    }
+
+    private void HideControlKeys()
+    {
+        if (controlKeyBackground.TryGetComponent(out Rubber.UI.PoolKeyGuide guide))
+            guide.Hide();
+        else
+            controlKeyBackground.SetActive(false);
     }
 
     public void QuitGame()
@@ -231,6 +257,14 @@ public class GameSettingsUI : MonoBehaviour
     }
 
     public void CloseQuitConfirm()
+    {
+        if (quitConfirmPanel.activeInHierarchy && quitConfirmPanel.TryGetComponent(out Rubber.UI.PoolMenuDrawer drawer))
+            drawer.Close(FinishCloseQuitConfirm);
+        else
+            FinishCloseQuitConfirm();
+    }
+
+    private void FinishCloseQuitConfirm()
     {
         quitConfirmPanel.SetActive(false);
         uiBackground.SetActive(false);

@@ -21,6 +21,11 @@ namespace Rubber.Core
         public LoadingTips tips;
         public Phase CurrentPhase { get; private set; }
         public float ElapsedSeconds { get; private set; }
+        void Awake()
+        {
+            if (settings && !settings.gameObject.scene.IsValid())
+                settings = Instantiate(settings, pausePanel.transform.parent, false);
+        }
         void Start()
         {
             Time.timeScale=1;CurrentPhase=Phase.Playing;
