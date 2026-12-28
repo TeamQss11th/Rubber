@@ -887596,7 +887596,7 @@ PrefabInstance:
       objectReference: {fileID: 1138863928}
     - target: {fileID: 5924427972403703630, guid: a54a4f7d898c82149a566a06fd009c7c, type: 3}
       propertyPath: dropSurfaceLayers.m_Bits
-      value: 4294967291
+      value: 2147483699
       objectReference: {fileID: 0}
     - target: {fileID: 6052922955232547127, guid: a54a4f7d898c82149a566a06fd009c7c, type: 3}
       propertyPath: m_Antialiasing
