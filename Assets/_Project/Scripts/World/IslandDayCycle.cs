@@ -8,7 +8,8 @@ namespace Rubber.World
     public sealed class IslandDayCycle : MonoBehaviour
     {
         [Range(0,24)] public float hour = 16.13f;
-        [Min(30)] public float daySeconds = 1200;
+        [Tooltip("Full cycle in seconds. Morning, daylight, sunset and night share it in an 8:15:10:7 ratio.")]
+        [Min(30)] public float daySeconds = 2400;
         public bool running = true;
         [Range(.3f,2)] public float sunRadius = .85f;
         [Range(0,2)] public float halo = 1;
@@ -18,6 +19,8 @@ namespace Rubber.World
         IslandPeriodLighting periods;
         Material sky;
         float lastDay = 16.13f;
+        double cycleMinute;
+        float previousHour = float.NaN;
         Quaternion originalRotation;
         float originalStrength, originalFog;
         Light[] lamps;
@@ -64,7 +67,15 @@ namespace Rubber.World
         void Update()
         {
             if (Time.timeScale == 0) return;
-            if (running) hour = Mathf.Repeat(hour + 24 * Time.deltaTime / Mathf.Max(30,daySeconds),24);
+            if (running)
+            {
+                // Accumulate in double precision, even through midnight. The inspector
+                // and time shortcuts can still seek directly to any solar hour.
+                if (hour != previousHour) cycleMinute = MinuteAtHour(hour);
+                cycleMinute = (cycleMinute + Time.deltaTime * 40.0 / Mathf.Max(30, daySeconds)) % 40;
+                hour = (float)SolarHour(cycleMinute) % 24f;
+                previousHour = hour;
+            }
             var k = Keyboard.current;
             if (k != null && Application.isFocused)
             {
@@ -80,6 +91,38 @@ namespace Rubber.World
                 if (k.tKey.wasPressedThisFrame) running=!running;
             }
             Apply();
+        }
+
+        // One reference cycle is 40 minutes from 05:00 to the following 05:00.
+        // Hermite segments share rates (solar hours/minute) at both ends so
+        // neither sun nor shadow velocity jumps when the lighting period changes.
+        static double SolarHour(double minute)
+        {
+            if (minute < 8)  return Segment(minute,      8,  5, 10, .8, .5);
+            if (minute < 23) return Segment(minute - 8, 15, 10, 16, .5, .37);
+            if (minute < 33) return Segment(minute - 23,10, 16, 19.5, .37, .52);
+            return Segment(minute - 33, 7, 19.5, 29, .52, .8);
+        }
+
+        static double Segment(double elapsed, double length, double from, double to, double startRate, double endRate)
+        {
+            double t = elapsed / length;
+            return from + (to - from) * t * t * (3 - 2 * t)
+                + length * t * (1 - t) * ((1 - t) * startRate - t * endRate);
+        }
+
+        static double MinuteAtHour(float value)
+        {
+            double target = Mathf.Repeat(value, 24);
+            if (target < 5) target += 24;
+            double lo = 0, hi = 40;
+            for (int i = 0; i < 32; ++i)
+            {
+                double mid = (lo + hi) * .5;
+                if (SolarHour(mid) < target) lo = mid;
+                else hi = mid;
+            }
+            return (lo + hi) * .5;
         }
 
         static float Ease(float a,float b,float v) =>
