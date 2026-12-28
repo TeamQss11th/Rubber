@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: RubberDuck_Chicken
   m_EditorClassIdentifier: Assembly-CSharp::Rubber.Gameplay.Ducks.RubberDuckData
   id: 2023
-  displayName: 러버 치킨
-  description: 상호작용하면 닭 울음소리를 내는 고무 닭.
+  displayName: "\uB7EC\uBC84 \uCE58\uD0A8"
+  description: "\uC0C1\uD638\uC791\uC6A9\uD558\uBA74 \uB2ED \uC6B8\uC74C\uC18C\uB9AC\uB97C
+    \uB0B4\uB294 \uACE0\uBB34 \uB2ED."
   collectionIcon: {fileID: 0}
-  uniqueSound: {fileID: 0}
+  uniqueSound: {fileID: 8300000, guid: d954e55e67928d44db36c83e3befdcc2, type: 3}
   heldPositionOffset: {x: 0, y: -0.06, z: 0.05}
   heldEulerAngleOffset: {x: 0, y: 0, z: 0}
   useUprightStabilization: 0
-  traitTypes:
-  - 12
+  traitTypes: 0c000000
