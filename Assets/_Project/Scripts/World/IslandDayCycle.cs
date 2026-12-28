@@ -15,6 +15,7 @@ namespace Rubber.World
         public Shader skyShader;
         public Light sun;
         BeachVillaDarkNight night;
+        IslandPeriodLighting periods;
         Material sky;
         float lastDay = 16.13f;
         Quaternion originalRotation;
@@ -27,6 +28,7 @@ namespace Rubber.World
         void Start()
         {
             night = GetComponent<BeachVillaDarkNight>();
+            periods = GetComponent<IslandPeriodLighting>();
             originalRotation = sun.transform.rotation;
             originalStrength = sun.shadowStrength;
             originalFog = RenderSettings.fogDensity;
@@ -50,6 +52,7 @@ namespace Rubber.World
                 var renderer=globe.GetComponent<Renderer>();
                 renderer.shadowCastingMode=ShadowCastingMode.Off;
                 renderer.sharedMaterial=bulb;
+                if(periods && periods.Ready) continue;
                 lamps[i]=globe.AddComponent<Light>();
                 lamps[i].type=LightType.Point;
                 lamps[i].color=new Color(1,.68f,.37f);
@@ -92,6 +95,7 @@ namespace Rubber.World
             float warm=Ease(0,.43f,y);
             bool morning=hour<12;
             night.SetNight(y<-.12f);
+            if(periods) periods.Apply(hour);
             sun.enabled=true;
             sun.transform.rotation=Quaternion.LookRotation(y>=0 ? -dir : dir);
             sun.intensity=y>=0 ? Ease(0,.23f,y)*Mathf.Lerp(2.35f,1.95f,high) : .22f*Ease(0,.32f,-y);
@@ -113,9 +117,10 @@ namespace Rubber.World
             if (RenderSettings.skybox!=sky) RenderSettings.skybox=sky;
             sky.SetVector("_Solar",new Vector4(dir.x,dir.y,dir.z,morning?1:0));
             sky.SetVector("_Light",new Vector4(day,high,sunRadius*Mathf.Deg2Rad,halo));
-            float amber=1-Ease(-.09f,.22f,y);
+            float amber=periods && periods.Ready ? periods.Outdoor : 1-Ease(-.09f,.22f,y);
             foreach(var lamp in lamps)
             {
+                if(!lamp)continue;
                 lamp.gameObject.SetActive(amber>.001f);
                 lamp.intensity=amber*5.8f;
             }

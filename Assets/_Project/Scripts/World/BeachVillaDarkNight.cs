@@ -42,6 +42,7 @@ namespace Rubber.World
         Volume volume;
         VolumeProfile profile;
         bool initialized,capturing;
+        IslandPeriodLighting periods;
 
         void OnEnable()
         {
@@ -55,6 +56,8 @@ namespace Rubber.World
             rendererProbeUsage=renderers.Select(r=>r.lightProbeUsage).ToArray();
             terrainIndices=terrains.Select(t=>t.lightmapIndex).ToArray();
             dayMaps=LightmapSettings.lightmaps;
+            periods=GetComponent<IslandPeriodLighting>();
+            if(periods) periods.Initialize(this,dayMaps);
             sharedNightMaps=sharedAtlasLayout && dayMaps.Length>0 && nightMaps.Length==dayMaps.Length && nightMaps.All(m=>m.color)
                 ? nightMaps.Select(m=>new LightmapData{lightmapColor=m.color,lightmapDir=m.direction,shadowMask=m.mask}).ToArray()
                 : null;
@@ -85,7 +88,10 @@ namespace Rubber.World
             if(night)
             {
                 if(sharedNightMaps!=null)
-                    LightmapSettings.lightmaps=sharedNightMaps;
+                {
+                    if(!(periods && periods.Ready))
+                        LightmapSettings.lightmaps=sharedNightMaps;
+                }
                 else
                 {
                     foreach(var r in renderers)if(r){r.lightmapIndex=-1;r.lightProbeUsage=LightProbeUsage.BlendProbes;}
@@ -115,7 +121,7 @@ namespace Rubber.World
                     light.color=new Color(1,.67f,.37f);
                     light.intensity=lightStates[i].intensity;
                 }
-                if(nightProbesReady)ProbeReferenceVolume.instance.lightingScenario="Night";
+                if(nightProbesReady && !(periods && periods.Ready))ProbeReferenceVolume.instance.lightingScenario="Night";
                 profile.TryGet<ProbeVolumesOptions>(out var options);
                 options.intensityMultiplier.Override(nightProbesReady?1:0);
                 if(volume)volume.enabled=true;
@@ -123,8 +129,11 @@ namespace Rubber.World
             else
             {
                 if(volume)volume.enabled=false;
-                if(nightProbesReady)ProbeReferenceVolume.instance.lightingScenario="Default";
-                LightmapSettings.lightmaps=dayMaps;
+                if(!(periods && periods.Ready))
+                {
+                    if(nightProbesReady)ProbeReferenceVolume.instance.lightingScenario="Default";
+                    LightmapSettings.lightmaps=dayMaps;
+                }
                 if(sharedNightMaps==null)
                 {
                     for(int i=0;i<renderers.Length;i++)if(renderers[i]){renderers[i].lightmapIndex=rendererIndices[i];if(!renderers[i].isPartOfStaticBatch)renderers[i].lightmapScaleOffset=rendererScaleOffsets[i];renderers[i].lightProbeUsage=rendererProbeUsage[i];}
@@ -142,7 +151,7 @@ namespace Rubber.World
         void Update()
         {
             // APV can initialize after MonoBehaviour.OnEnable when entering Play mode.
-            if(initialized && nightProbesReady && ProbeReferenceVolume.instance.currentBakingSet)
+            if(initialized && !(periods && periods.Ready) && nightProbesReady && ProbeReferenceVolume.instance.currentBakingSet)
             {
                 string desired=IsNight?"Night":"Default";
                 if(ProbeReferenceVolume.instance.lightingScenario!=desired)
@@ -158,6 +167,7 @@ namespace Rubber.World
             if(!initialized)return;
             StopAllCoroutines();capturing=false;
             SetNight(false);
+            if(periods) periods.Restore();
             if(volume)Destroy(volume.gameObject);
             if(profile)Destroy(profile);
             if(nightSky)Destroy(nightSky);
