@@ -15,6 +15,7 @@ namespace Rubber.Gameplay.Player
         private PlayerCamera playerCamera;
         private Vector2 moveInput;
         private bool jumpRequested;
+        private float? jumpSpeedLimit;
         private float coyoteTimeRemaining;
         private float stepDownDelay;
         private Vector3 spawnPosition;
@@ -63,13 +64,14 @@ namespace Rubber.Gameplay.Player
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             Vector3 direction = forward * moveInput.y + right * moveInput.x;
             Vector3 bottom = body.position + capsule.center - Vector3.up * (capsule.height * 0.5f - capsule.radius);
+            bool risingFromJump = jumpSpeedLimit.HasValue && body.linearVelocity.y > .1f;
             bool followEdge = body.linearVelocity.y <= .1f &&
                 body.linearVelocity.y >= -.6f && HasEdgeSupport(bottom, direction.normalized);
             // Retain support across changes of slope while the foot probe still hits.
             // Jumping explicitly clears IsGrounded, so ascent cannot refresh coyote time.
             bool wasGrounded = IsGrounded;
             RaycastHit ground = default;
-            IsGrounded = followEdge || (Physics.SphereCast(bottom + Vector3.up * .05f, capsule.radius * .95f,
+            IsGrounded = followEdge || (!risingFromJump && Physics.SphereCast(bottom + Vector3.up * .05f, capsule.radius * .95f,
                 Vector3.down, out ground, .13f, stats.GroundMask, QueryTriggerInteraction.Ignore) &&
                 Vector3.Angle(ground.normal, Vector3.up) <= stats.MaxSlopeAngle &&
                 (wasGrounded || body.linearVelocity.y <= .1f || Vector3.Dot(body.linearVelocity, ground.normal) <= .1f));
@@ -92,6 +94,11 @@ namespace Rubber.Gameplay.Player
                     speedChange * Time.fixedDeltaTime);
             Vector3 velocity = horizontalVelocity;
             velocity.y = body.linearVelocity.y;
+            // Keep downward collision responses, but don't carry lift from pushing into a trunk.
+            if (IsGrounded)
+                jumpSpeedLimit = null;
+            else if (jumpSpeedLimit.HasValue)
+                velocity.y = Mathf.Min(velocity.y, jumpSpeedLimit.Value);
             bool jumping = jumpRequested && (IsGrounded || coyoteTimeRemaining > 0f);
             // Contacts on the rounded foot can impart horizontal motion after velocity is set.
             var constraints = !hasMoveInput && !jumping && (IsGrounded || coyoteTimeRemaining > 0f)
@@ -129,6 +136,8 @@ namespace Rubber.Gameplay.Player
                 velocity.y += Physics.gravity.y * (gravityMultiplier - 1f) * Time.fixedDeltaTime;
             }
             jumpRequested = false;
+            if (jumping || jumpSpeedLimit.HasValue)
+                jumpSpeedLimit = Mathf.Max(0f, velocity.y + Physics.gravity.y * Time.fixedDeltaTime);
             body.linearVelocity = velocity;
             if ((IsGrounded || coyoteTimeRemaining > 0f) && !jumping && velocity.y <= .1f &&
                 direction.sqrMagnitude > 0.001f && horizontalVelocity.sqrMagnitude > 0.001f)
@@ -137,6 +146,7 @@ namespace Rubber.Gameplay.Player
             if (stats.ShouldRespawn(body.position))
             {
                 body.position = spawnPosition;
+                jumpSpeedLimit = null;
                 body.linearVelocity = Vector3.zero;
                 stepDownDelay = 0f;
                 ClearInput();
