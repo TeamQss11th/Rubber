@@ -36,19 +36,25 @@ namespace Rubber.EditorTools
             try
             {
                 yield return new WaitForEndOfFrame();
-                var water=UnityEngine.Object.FindAnyObjectByType<PoolMenuWater>();
-                Assert(water && water.canvasRenderer.GetMesh()?.vertexCount > 0,"pool surface rendered");
+                var sunset=UnityEngine.Object.FindAnyObjectByType<MenuSunset>();
+                var stage=GameObject.Find("MenuSunset(Clone)");
+                Assert(sunset && stage && stage.TryGetComponent<MeshFilter>(out var water) &&
+                    water.sharedMesh && water.sharedMesh.vertexCount>0,"sunset pool surface rendered");
                 Assert(!LoadingScreenUI.IsLoading && SceneManager.sceneCount==1 &&
                        !UnityEngine.Object.FindAnyObjectByType<PlayerInputReader>(),"menu opens without loading a gameplay preview");
                 Assert(UnityEngine.Object.FindObjectsByType<EventSystem>().Length==1&&Cursor.lockState==CursorLockMode.None,"one menu input system and free cursor");
-                if(water)
+                if(stage)
                 {
                     var bar=UnityEngine.Object.FindAnyObjectByType<PoolMenuBar>();
                     yield return Wait(()=>!bar||!bar.IsIntroducing);
-                    var duck=(RectTransform)new SerializedObject(water).FindProperty("duck").objectReferenceValue;
+                    var duck=stage.transform.Find("Duck");
                     var position=duck.position;
-                    yield return new WaitForSecondsRealtime(.75f);
-                    Assert(Vector3.Distance(position,duck.position)>.01f,"duck follows the waves");
+                    float travel=0;
+                    for(float end=Time.realtimeSinceStartup+1.5f;Time.realtimeSinceStartup<end;){
+                        yield return null;
+                        travel=Mathf.Max(travel,Vector3.Distance(position,duck.position));
+                    }
+                    Assert(travel>.002f,"duck follows the waves");
                 }
                 var menuUI=UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>();
                 var startButton=(UnityEngine.UI.Button)new SerializedObject(menuUI).FindProperty("startButton").objectReferenceValue;
@@ -63,7 +69,7 @@ namespace Rubber.EditorTools
                 Assert(SceneManager.sceneCount==1&&UnityEngine.Object.FindObjectsByType<EventSystem>().Length==1,"no duplicate villa or event system");
                 flow.Pause();flow.ReturnToMenu();
                 yield return Wait(()=>!LoadingScreenUI.IsLoading&&SceneManager.GetActiveScene().name=="MainMenu");
-                Assert(UnityEngine.Object.FindObjectsByType<PoolMenuWater>().Length==1,"menu return restores one background");
+                Assert(UnityEngine.Object.FindObjectsByType<MenuSunset>().Length==1,"menu return restores one background");
                 // A second menu/game round trip must also restore controls.
                 UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>().StartGame();
                 yield return Wait(()=>!LoadingScreenUI.IsLoading&&SceneManager.GetActiveScene().name=="GameplayScene");

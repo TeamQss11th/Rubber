@@ -59,9 +59,16 @@ namespace Rubber.EditorTools
                 float pausedTime=flow.ElapsedSeconds;yield return new WaitForSecondsRealtime(.2f);Assert(Mathf.Abs(flow.ElapsedSeconds-pausedTime)<.001f,"session timer excludes pause");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/pause.png"));
                 flow.OpenSettings();Assert(flow.settings.IsSettingsOpen&&Time.timeScale==0,"shared settings while paused");
+                yield return new WaitForSecondsRealtime(.6f);
+                Assert(flow.settings.GetComponentsInChildren<UnityEngine.UI.Slider>(true).Count(s=>s.name=="Walk Motion")==1,"one walk motion control");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/settings.png"));
-                flow.settings.ToggleControlKeyBackground();flow.settings.HandleBack();Assert(flow.settings.IsSettingsOpen,"back closes control help before settings");
-                flow.settings.CloseSettings();Assert(flow.pausePanel.activeSelf,"settings close returns to pause");
+                flow.settings.ToggleControlKeyBackground();
+                yield return new WaitForSecondsRealtime(.65f);
+                flow.settings.HandleBack();Assert(flow.settings.IsSettingsOpen,"back closes control help before settings");
+                yield return new WaitForSecondsRealtime(.65f);
+                flow.settings.CloseSettings();
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert(flow.pausePanel.activeSelf,"settings close returns to pause");
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Escape));yield return null;yield return null;
                 Assert(flow.input.enabled&&Time.timeScale==1&&Cursor.lockState==CursorLockMode.Locked,"Escape resume restores gameplay and cursor");
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());yield return null;
@@ -76,6 +83,10 @@ namespace Rubber.EditorTools
                 var completedAt=flow.ElapsedSeconds;
                 yield return new WaitForSecondsRealtime(.8f);
                 Assert(flow.ElapsedSeconds>completedAt,"session continues after last return");
+                var hud=flow.counter.canvas.transform;
+                Assert(flow.ShowingHomecoming&&!hud.Find("Day and night").gameObject.activeSelf,"clock yields to the celebration");
+                Assert(string.Concat(flow.counter.transform.parent.GetComponentsInChildren<UnityEngine.UI.RawImage>()
+                    .Where(img=>img.name.StartsWith("Digit ")).Select(img=>img.texture.name))=="2525","visible HUD reads 25 / 25");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/complete.png"));
                 flow.Pause();Assert(flow.pausePanel.activeSelf,"pause still available after collection");
                 var old=flow;flow.Restart();yield return WaitScene("GameplayScene",old);yield return null;
