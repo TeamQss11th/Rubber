@@ -2,15 +2,15 @@ using UnityEngine;
 
 namespace Rubber.Gameplay.Ducks
 {
-    // Only the experimental pool samples the main body box. Secondary boxes are accessories or heads.
+    // Sample only the main body box. Secondary boxes are accessories or heads.
     internal static class TestPoolBuoyancy
     {
         private const int Across = 3, Layers = 5;
         private const float Share = 1f / (Across * Across * Layers);
         private const float WaveTiltScale = 1.2f;
 
-        internal static void Apply(Rigidbody body, RubberDuckInteractable duck, BoxCollider hull,
-            Bounds water, RubberDuckReturnZone pool)
+        internal static bool Apply(Rigidbody body, RubberDuckInteractable duck, BoxCollider hull,
+            Bounds water, RubberDuckReturnZone pool, Rubber.World.VillaPoolWater villa = null)
         {
             Transform t = hull.transform;
             // Keep the hull's sampling height but balance lift around the local mass center.
@@ -24,7 +24,10 @@ namespace Rubber.Gameplay.Ducks
             float height = dy.magnitude * Layers;
             float liftRatio = Mathf.Clamp(height / Mathf.Max(.005f, duck.FloatDepth), 1.1f, 4f);
             Vector3 min = water.min, max = water.max;
-            pool.SampleWaves(center, water, out float centerWave, out Vector3 slope);
+            float centerWave = 0f;
+            Vector3 slope = Vector3.zero;
+            if (pool) pool.SampleWaves(center, water, out centerWave, out slope);
+            else if (villa) villa.SampleWaves(center, water, out centerWave, out slope);
             bool wet = false;
 
             for (int x = 0; x < Across; x++)
@@ -32,7 +35,11 @@ namespace Rubber.Gameplay.Ducks
             for (int z = 0; z < Across; z++)
             {
                 Vector3 point = center + dx * (x - 1) + dy * (y - 2) + dz * (z - 1);
-                if (point.x < min.x || point.x > max.x || point.z < min.z || point.z > max.z) continue;
+                if (villa)
+                {
+                    if (!villa.Contains(point)) continue;
+                }
+                else if (point.x < min.x || point.x > max.x || point.z < min.z || point.z > max.z) continue;
                 // Amplify the slope across the hull while preserving the wave height at its center.
                 float surface = max.y + centerWave + Vector3.Dot(slope, point - center) * WaveTiltScale;
                 float fraction = Mathf.Clamp01(.5f + (surface - point.y) / thickness);
@@ -47,6 +54,7 @@ namespace Rubber.Gameplay.Ducks
 
             if (wet && Vector3.Dot(body.rotation * Vector3.up, Vector3.up) < .7f)
                 duck.StabilizeUpright();
+            return wet;
         }
     }
 }

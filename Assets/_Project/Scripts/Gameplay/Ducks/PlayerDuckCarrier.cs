@@ -28,6 +28,18 @@ namespace Rubber.Gameplay.Ducks
         public RubberDuckInteractable HeldDuck => heldDuck;
         public bool IsHoldingDuck => heldDuck;
 
+#if UNITY_EDITOR
+        private readonly DuckLocationGuide guide = new();
+
+        private void Update() => guide.Update(transform);
+
+        private void OnGUI()
+        {
+            if (guide.Visible && Event.current.type == EventType.Repaint)
+                guide.Draw(Camera.main, transform.position);
+        }
+#endif
+
         public void Configure(Transform cameraTransform) => view = cameraTransform;
 
         private void Awake()

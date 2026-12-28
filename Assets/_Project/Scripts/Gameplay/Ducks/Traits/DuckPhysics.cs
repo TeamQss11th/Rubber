@@ -130,7 +130,7 @@ namespace Rubber.Gameplay.Ducks.Traits
 
     internal sealed class HoverTrait : DuckTrait
     {
-        private const float Height = .35f;
+        internal const float Height = .35f;
         private ParticleSystem flame;
         private readonly RaycastHit[] hits = new RaycastHit[16];
 

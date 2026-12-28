@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using Rubber.Gameplay.Ducks;
 
 namespace Rubber.World
 {
@@ -14,14 +15,40 @@ namespace Rubber.World
         public bool IsFloating{get;private set;}
         public bool IsSettled{get;private set;}
         Rigidbody body;float stableTime;bool notified;
-        void Awake(){body=GetComponent<Rigidbody>();}
+        RubberDuckInteractable duck;
+        BoxCollider hull;
+        void Awake()
+        {
+            body=GetComponent<Rigidbody>();
+            duck=GetComponent<RubberDuckInteractable>();
+            hull=GetComponent<BoxCollider>();
+        }
         void FixedUpdate()
         {
             IsFloating=false;
-            if(body.isKinematic||floatPoints==null||floatPoints.Length==0){ResetState();return;}
+            if(body.isKinematic || (duck && (duck.IsHeld || duck.IsHovering))){ResetState();return;}
             var currentPool=VillaPoolWater.FindAt(body.worldCenterOfMass);
             if(currentPool&&currentPool!=water){water=currentPool;ResetState();}
             if(!water||!water.isActiveAndEnabled){ResetState();return;}
+            if (duck && hull && water.surface)
+            {
+                var bounds=hull.bounds;
+                if(bounds.min.y>=water.Height || bounds.max.y<water.bottom){ResetState();return;}
+                IsFloating=TestPoolBuoyancy.Apply(body,duck,hull,water.surface.bounds,null,water);
+                if(IsFloating) duck.EndThrow();
+            }
+            else IsFloating=ApplyFloatPoints();
+            if(!IsFloating){ResetState();return;}
+            bool poseValid=(duck && duck.Data && !duck.Data.UseUprightStabilization)
+                || Vector3.Dot(transform.up,Vector3.up)>.85f;
+            bool stable=poseValid && water.Contains(body.worldCenterOfMass)
+                && body.linearVelocity.sqrMagnitude<.01f && body.angularVelocity.sqrMagnitude<.04f;
+            stableTime=stable?stableTime+Time.fixedDeltaTime:0;IsSettled=stableTime>1;
+            if(IsSettled&&!notified){notified=true;onSettled.Invoke();}
+        }
+        bool ApplyFloatPoints()
+        {
+            if(floatPoints==null||floatPoints.Length==0)return false;
             int submerged=0;
             foreach(var local in floatPoints)
             {
@@ -32,11 +59,7 @@ namespace Rubber.World
                 var resistance=-body.GetPointVelocity(p)*body.mass*waterResistance/floatPoints.Length;
                 body.AddForceAtPosition(Vector3.up*lift+resistance,p,ForceMode.Force);
             }
-            IsFloating=submerged>0;
-            if(!IsFloating){ResetState();return;}
-            bool stable=water.Contains(body.worldCenterOfMass)&&body.linearVelocity.sqrMagnitude<.01f&&body.angularVelocity.sqrMagnitude<.04f&&Vector3.Dot(transform.up,Vector3.up)>.85f;
-            stableTime=stable?stableTime+Time.fixedDeltaTime:0;IsSettled=stableTime>1;
-            if(IsSettled&&!notified){notified=true;onSettled.Invoke();}
+            return submerged>0;
         }
         public void ResetState(){stableTime=0;notified=false;IsFloating=IsSettled=false;}
     }

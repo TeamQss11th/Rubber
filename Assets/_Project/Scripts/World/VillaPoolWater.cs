@@ -13,7 +13,7 @@ namespace Rubber.World
         void OnDisable(){pools.Remove(this);}
         public static VillaPoolWater FindAt(Vector3 point)
         {
-            foreach(var pool in pools)if(pool&&pool.isActiveAndEnabled&&pool.Contains(point))return pool;
+            foreach(var pool in pools)if(pool&&pool.isActiveAndEnabled&&point.y>=pool.bottom&&pool.Contains(point))return pool;
             return null;
         }
         public Vector2 origin;
@@ -22,6 +22,23 @@ namespace Rubber.World
         public bool[] wetCells;
         public float bottom=-1.9f;
         public Renderer surface;
+        [Header("Duck waves")]
+        [SerializeField, Min(0f)] float waveAmplitude = .014f;
+        [SerializeField, Min(.1f)] float wavePeriod = 2.6f;
+        [SerializeField, Min(.1f)] float wavelength = 3.4f;
+        [SerializeField, Min(.1f)] float waveSpawnInterval = .9f;
+        readonly Rubber.Gameplay.Ducks.PoolWaves waves = new();
+
+        void FixedUpdate()
+        {
+            if (surface && waveAmplitude > 0)
+                waves.Advance(surface.bounds.extents, wavelength, wavePeriod, waveSpawnInterval, new Vector2(.7f, 1.3f));
+        }
+
+        internal void SampleWaves(Vector3 center, Bounds bounds, out float height, out Vector3 slope)
+        {
+            waves.SampleWaves(center, bounds, wavelength, waveAmplitude, .35f, .0195f, out height, out slope);
+        }
         static readonly int SceneReflectionId = Shader.PropertyToID("_PoolReflectionIntensity");
         static readonly int LegacyReflectionId = Shader.PropertyToID("_ReflectionStrength");
         MaterialPropertyBlock properties;
