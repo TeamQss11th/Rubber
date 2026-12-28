@@ -48,6 +48,7 @@ public class MainMenuTransition : MonoBehaviour
             return;
         }
 
+        Sfx.UI("ui_start");
         isTransitioning = true;
         if (startButton != null)
             startButton.interactable = false;

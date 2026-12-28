@@ -13,6 +13,7 @@ namespace Rubber.Gameplay.Interaction
         private Component currentTarget;
 
         public IInteractable CurrentInteractable => currentTarget as IInteractable;
+        internal bool Suspended { get; set; }
 
         public void Configure(Camera camera, PlayerStats playerStats)
         {
@@ -46,6 +47,11 @@ namespace Rubber.Gameplay.Interaction
 
         private void RefreshTarget()
         {
+            if (Suspended)
+            {
+                if (currentTarget) ClearOutline();
+                return;
+            }
             Component detectedTarget = null;
             Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
             if (Physics.Raycast(ray, out RaycastHit hit, stats.InteractionDistance,
@@ -62,6 +68,7 @@ namespace Rubber.Gameplay.Interaction
 
         private void SetTarget(Component target)
         {
+            if (target) Sfx.Play("focus", gain: .22f, gap: .65f);
             currentTarget = target;
             InteractionOutlineSelection.SetTarget(currentTarget);
         }

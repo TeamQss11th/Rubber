@@ -43,12 +43,14 @@ namespace Rubber.World
             if (!Application.isPlaying) return;
             Initialize();
             if (TargetOpen == open) return;
+            Sfx.Play(enabled ? "fixture_reverse" : "wc_grab", transform.position);
             TargetOpen = open; enabled = true;
             if (open) onOpening.Invoke(); else onClosing.Invoke();
         }
         void FixedUpdate()
         {
             Progress = Mathf.MoveTowards(Progress, TargetOpen ? 1 : 0, Time.fixedDeltaTime / Mathf.Max(.1f, duration));
+            Sfx.Loop("wc_rail", transform, .45f);
             float eased = Mathf.SmoothStep(0, 1, Progress);
             var offset = openingStyle == OpeningStyle.Sliding ? localSlide * eased : Vector3.zero;
             var position = closedPosition + offset;
@@ -61,6 +63,8 @@ namespace Rubber.World
             if (companion && openingStyle == OpeningStyle.Sliding) companion.localPosition = companionPosition + offset;
             if (Progress != (TargetOpen ? 1 : 0)) return;
             enabled = false;
+            Sfx.Stop("wc_rail", transform);
+            Sfx.Play(TargetOpen ? "wc_open" : "wc_close", transform.position);
             if (TargetOpen) onOpened.Invoke(); else onClosed.Invoke();
         }
     }

@@ -18,7 +18,9 @@ namespace Rubber.Gameplay.Player
         private InputAction move, look, jump, interact, drop, releaseCursor, captureCursor;
         private bool captured;
         private PlayerFlashlight flashlight;
-        private InputAction toggleFlashlight;
+        private InputAction toggleFlashlight, rest;
+        internal PlayerRest Rest { get; set; }
+        internal InputAction RestAction => rest;
         public bool PauseHandledExternally { get; set; }
 
         public void Configure(InputActionAsset actions, PlayerMovement motor, PlayerCamera cameraController)
@@ -51,6 +53,7 @@ namespace Rubber.Gameplay.Player
             releaseCursor = playerMap.FindAction("ReleaseCursor", true);
             captureCursor = playerMap.FindAction("CaptureCursor", true);
             toggleFlashlight = playerMap.FindAction("Flashlight", false);
+            rest = playerMap.FindAction("Rest", false);
         }
 
         private void OnEnable()
@@ -77,9 +80,22 @@ namespace Rubber.Gameplay.Player
             }
             if (!captured || Cursor.lockState != CursorLockMode.Locked)
             { movement.ClearInput(); return; }
+            var mouseDelta = look.ReadValue<Vector2>();
+            if (Rest && Rest.isActiveAndEnabled)
+            {
+                bool toggle = rest != null && rest.WasPressedThisFrame();
+                if (Rest.IsResting)
+                {
+                    if (toggle || move.WasPressedThisFrame() || jump.WasPressedThisFrame())
+                        Rest.StandUp();
+                    Rest.Look(mouseDelta);
+                    return;
+                }
+                if (toggle && Rest.TryRest()) return;
+            }
             // Refresh held input when focus/cursor capture returns.
             movement.Move(move.ReadValue<Vector2>());
-            playerCamera.Look(look.ReadValue<Vector2>());
+            playerCamera.Look(mouseDelta);
             if (toggleFlashlight != null && toggleFlashlight.WasPressedThisFrame() && flashlight)
                 flashlight.Toggle();
             if (interact.WasPressedThisFrame())
@@ -93,14 +109,17 @@ namespace Rubber.Gameplay.Player
         }
 
         private void OnMove(InputAction.CallbackContext context)
-        { if (captured && Cursor.lockState == CursorLockMode.Locked) movement.Move(context.ReadValue<Vector2>()); }
+        { if (CanMove) movement.Move(context.ReadValue<Vector2>()); }
         private void OnJump(InputAction.CallbackContext context)
-        { if (captured && Cursor.lockState == CursorLockMode.Locked) movement.Jump(); }
+        { if (CanMove) movement.Jump(); }
+        private bool CanMove => captured && Cursor.lockState == CursorLockMode.Locked && !(Rest && Rest.IsResting);
         private void TryInteract()
         {
             bool worldInteractionExecuted = interactionDetector && interactionDetector.TryInteract();
-            if (!worldInteractionExecuted && duckCarrier)
-                duckCarrier.TryUseHeldDuckTrait();
+            if (!worldInteractionExecuted && duckCarrier && !duckCarrier.TryUseHeldDuckTrait() &&
+                duckCarrier.HandsFull && interactionDetector &&
+                interactionDetector.CurrentInteractable is RubberDuckInteractable or ThrowableBall)
+                Sfx.Play("grab_busy");
         }
         private void SetCapture(bool value)
         {

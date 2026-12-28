@@ -70,6 +70,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Rest",
+                    "type": "Button",
+                    "id": "173614ab-3d37-4493-9e6d-66247b9a4681",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Flashlight",
                     "type": "Button",
                     "id": "4ff23c46-a3fe-4472-ab40-f598b883f6fb",
@@ -198,6 +207,17 @@
                     "processors": "",
                     "groups": "KeyboardMouse",
                     "action": "CaptureCursor",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "5315fc03-e4f9-403c-adde-1e9cd3ba8f22",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "KeyboardMouse",
+                    "action": "Rest",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

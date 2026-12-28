@@ -22,6 +22,25 @@ namespace Rubber.World
         Rigidbody body;
         readonly Collider[] nearby = new Collider[16];
         float velocity;
+        string grip, motion, finish, rail;
+
+        void BeginSound(bool reversed, bool blocked = false)
+        {
+            if (motion != null) Sfx.Stop(motion, transform);
+            if (reversed || blocked)
+                Sfx.Play(blocked ? "fixture_back" : "fixture_reverse", transform.position, .5f, .25f);
+            bool open = TargetOpen;
+            (grip, motion, finish, rail) = name switch
+            {
+                "Shower curtain" => ("curtain_pull", open ? "curtain_spread" : "curtain_gather", "curtain_end", "curtain_ring"),
+                "Guest entrance" => ("entry_latch", open ? "entry_hinge" : "entry_in", open ? "entry_stop" : "entry_shut", null),
+                "Grill Top" => ("grill_touch", open ? "grill_raise" : "grill_lower", open ? "grill_limit" : "grill_shut", null),
+                "Grill DoorA" or "Grill DoorB" => ("cabinet_latch", "cabinet_hinge", open ? "cabinet_open" : "cabinet_shut", null),
+                _ => ("glass_grab", null, open ? "glass_open" : "glass_close", "glass_slide")
+            };
+            if (!blocked && !reversed) Sfx.Play(grip, transform.position);
+            if (motion != null) Sfx.Play(motion, transform.position, owner: transform);
+        }
 
         void Awake()
         {
@@ -59,6 +78,7 @@ namespace Rubber.World
         {
             if (!interactor || !gameObject.activeInHierarchy) return false;
             TargetOpen = !TargetOpen;
+            BeginSound(enabled);
             enabled = true;
             return true;
         }
@@ -87,9 +107,11 @@ namespace Rubber.World
                 {
                     velocity = 0;
                     TargetOpen = !TargetOpen;
+                    BeginSound(true, true);
                     return;
                 }
             }
+            if (rail != null) Sfx.Loop(rail, transform, .48f * Mathf.Abs(velocity));
             Progress = next;
             if (linen) linen.Draw(next,velocity);
             else
@@ -100,6 +122,9 @@ namespace Rubber.World
             if (next == end)
             {
                 velocity = 0;
+                if (motion != null) Sfx.Stop(motion, transform);
+                if (rail != null) Sfx.Stop(rail, transform);
+                if (finish != null) Sfx.Play(finish, transform.position);
                 enabled = false;
             }
         }

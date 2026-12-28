@@ -1,3 +1,4 @@
+using Rubber.Gameplay.Ducks;
 using UnityEngine;
 
 namespace Rubber.Gameplay.Player
@@ -14,6 +15,12 @@ namespace Rubber.Gameplay.Player
         private float stepOffset;
         private float stepOffsetVelocity;
         private float activeStepSmoothTime;
+        private PlayerAudio gait;
+        private PlayerRest rest;
+        private PlayerDuckCarrier hands;
+        private Vector3 walkOffset, walkVelocity;
+        internal Transform Pivot => cameraPivot;
+        internal Vector2 Angles => new(yaw, pitch);
         public void Configure(Transform pivot) => cameraPivot = pivot;
 
         private void Awake()
@@ -21,13 +28,25 @@ namespace Rubber.Gameplay.Player
             if (cameraPivot) cameraLocalPosition = cameraPivot.localPosition;
         }
 
+        private void Start()
+        {
+            gait = GetComponent<PlayerAudio>();
+            rest = GetComponent<PlayerRest>();
+            hands = GetComponent<PlayerDuckCarrier>();
+        }
+
         public void Look(Vector2 mouseDelta)
         {
             if (!cameraPivot) return;
             // Mouse delta already measures movement per frame; do not multiply by deltaTime.
             float effectiveSensitivity = sensitivity * Mathf.Max(0.01f, GameSettingsUI.Sensitivity);
-            yaw += mouseDelta.x * effectiveSensitivity;
-            pitch = Mathf.Clamp(pitch - mouseDelta.y * effectiveSensitivity, -pitchLimit, pitchLimit);
+            SetAngles(Angles + new Vector2(mouseDelta.x, -mouseDelta.y) * effectiveSensitivity);
+        }
+
+        internal void SetAngles(Vector2 angles)
+        {
+            yaw = angles.x;
+            pitch = Mathf.Clamp(angles.y, -pitchLimit, pitchLimit);
             cameraPivot.localRotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
@@ -38,27 +57,51 @@ namespace Rubber.Gameplay.Player
             // Small changes settle quickly. Taller treads ease in over a longer interval.
             activeStepSmoothTime = stepSmoothTime * Mathf.Lerp(.6f, 1.4f,
                 Mathf.InverseLerp(.02f, .30f, Mathf.Abs(height)));
-            cameraPivot.localPosition = cameraLocalPosition + Vector3.up * stepOffset;
+            cameraPivot.localPosition = cameraLocalPosition + Vector3.up * stepOffset + walkOffset;
         }
 
         public void ResetStepSmoothing()
         {
             stepOffset = 0f;
             stepOffsetVelocity = 0f;
+            walkOffset = walkVelocity = Vector3.zero;
             if (cameraPivot) cameraPivot.localPosition = cameraLocalPosition;
+        }
+
+        private Vector3 WalkTarget()
+        {
+            if (!gait || !gait.isActiveAndEnabled || gait.WalkSpeed < .4f) return Vector3.zero;
+            float amount = GameSettingsUI.WalkMotion * Mathf.SmoothStep(0, 1,
+                Mathf.InverseLerp(.4f, 4f, gait.WalkSpeed));
+            if (gait.OnStairs || Mathf.Abs(stepOffset) > .01f) amount *= .2f;
+            if (gait.IsWet) amount *= .45f;
+            if (hands && hands.IsCharging) amount *= .12f;
+
+            // Two footfalls per weight transfer cycle. Lead the vertical low point
+            // slightly to account for the spring's settling time at walking speed.
+            float phase = gait.StepPhase * Mathf.PI;
+            float lift = -.020f * Mathf.Cos(2f * phase + .55f);
+            float sway = .011f * Mathf.Sin(phase);
+            Vector3 right = cameraPivot.localRotation * Vector3.right;
+            return (Vector3.up * lift + right * sway) * amount;
         }
 
         private void LateUpdate()
         {
-            if (!cameraPivot || stepOffset == 0f) return;
-            stepOffset = Mathf.SmoothDamp(stepOffset, 0f, ref stepOffsetVelocity,
-                activeStepSmoothTime, Mathf.Infinity, Time.deltaTime);
-            if (Mathf.Abs(stepOffset) < 0.001f)
+            if (!cameraPivot || Time.deltaTime <= 0 || (rest && rest.IsResting)) return;
+            if (stepOffset != 0f)
             {
-                stepOffset = 0f;
-                stepOffsetVelocity = 0f;
+                stepOffset = Mathf.SmoothDamp(stepOffset, 0f, ref stepOffsetVelocity,
+                    activeStepSmoothTime, Mathf.Infinity, Time.deltaTime);
+                if (Mathf.Abs(stepOffset) < .001f)
+                    stepOffset = stepOffsetVelocity = 0f;
             }
-            cameraPivot.localPosition = cameraLocalPosition + Vector3.up * stepOffset;
+            Vector3 target = WalkTarget();
+            walkOffset = Vector3.SmoothDamp(walkOffset, target, ref walkVelocity,
+                target == Vector3.zero ? .075f : .055f, Mathf.Infinity, Time.deltaTime);
+            if (target == Vector3.zero && walkOffset.sqrMagnitude < 1e-9f)
+                walkOffset = walkVelocity = Vector3.zero;
+            cameraPivot.localPosition = cameraLocalPosition + Vector3.up * stepOffset + walkOffset;
         }
 
         private void OnDisable() => ResetStepSmoothing();

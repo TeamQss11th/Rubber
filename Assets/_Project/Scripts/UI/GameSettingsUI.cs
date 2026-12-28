@@ -20,6 +20,7 @@ public class GameSettingsUI : MonoBehaviour
     private const string SfxVolumeKey = "Settings.SfxVolume";
     private const string AmbienceVolumeKey = "Settings.AmbienceVolume";
     private const string SensitivityKey = "Settings.Sensitivity";
+    private const string WalkMotionKey = "Settings.WalkMotion";
     private const string FullScreenKey = "Settings.FullScreen";
     private const string ResolutionWidthKey = "Settings.ResolutionWidth";
     private const string ResolutionHeightKey = "Settings.ResolutionHeight";
@@ -28,6 +29,7 @@ public class GameSettingsUI : MonoBehaviour
     public static float SfxVolume { get; private set; } = 1f;
     public static float AmbienceVolume { get; private set; } = 1f;
     public static float Sensitivity { get; private set; } = 1f;
+    public static float WalkMotion { get; private set; } = .6f;
 
     [Header("Panel")]
     [SerializeField] private GameObject settingsPanel;
@@ -60,12 +62,41 @@ public class GameSettingsUI : MonoBehaviour
     private void Start()
     {
         LoadSettings();
+        AddWalkMotionSetting();
         BuildResolutionOptions();
         ConnectEvents();
         settingsPanel.SetActive(false);
         quitConfirmPanel.SetActive(false);
         controlKeyBackground.SetActive(false);
         uiBackground.SetActive(false);
+    }
+
+    // Both menu scenes use the same two-column settings panel.
+    private void AddWalkMotionSetting()
+    {
+        var parent = sensitivitySlider.transform.parent;
+        var slider = Instantiate(sensitivitySlider, parent);
+        slider.name = "Walk Motion";
+        slider.wholeNumbers = false;
+        slider.minValue = 0f;
+        slider.maxValue = 1f;
+        slider.SetValueWithoutNotify(WalkMotion);
+        var label = slider.GetComponentInChildren<TMP_Text>(true);
+        label.text = "Walk Motion";
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 24f;
+        label.fontSizeMax = 35f;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        foreach (string row in new[] { "Sound", "SoundText" })
+            if (parent.Find(row) is RectTransform panel)
+                panel.anchoredPosition += Vector2.up * 46;
+        ((RectTransform)sensitivitySlider.transform).anchoredPosition += Vector2.up * 46;
+        ((RectTransform)slider.transform).anchoredPosition += Vector2.down * 46;
+        slider.onValueChanged.AddListener(value =>
+        {
+            WalkMotion = value;
+            PlayerPrefs.SetFloat(WalkMotionKey, value);
+        });
     }
 
     private void ConnectEvents()
@@ -79,8 +110,8 @@ public class GameSettingsUI : MonoBehaviour
         sfxVolumeSlider.onValueChanged.AddListener(_ => ApplySettings());
         ambienceVolumeSlider.onValueChanged.AddListener(_ => ApplySettings());
         sensitivitySlider.onValueChanged.AddListener(_ => ApplySettings());
-        fullScreenToggle.onValueChanged.AddListener(_ => ApplySettings());
-        resolutionDropdown.onValueChanged.AddListener(_ => ApplySettings());
+        fullScreenToggle.onValueChanged.AddListener(on => { ApplySettings(); Sfx.UI(on ? "ui_on" : "ui_off"); });
+        resolutionDropdown.onValueChanged.AddListener(_ => { ApplySettings(); Sfx.UI("ui_select"); });
         quitButton.onClick.AddListener(OpenQuitConfirm);
         confirmQuitButton.onClick.AddListener(QuitGame);
         cancelQuitButton.onClick.AddListener(CloseQuitConfirm);
@@ -138,6 +169,7 @@ public class GameSettingsUI : MonoBehaviour
         SfxVolume = PlayerPrefs.GetFloat(SfxVolumeKey, 1f);
         AmbienceVolume = PlayerPrefs.GetFloat(AmbienceVolumeKey, 1f);
         Sensitivity = PlayerPrefs.GetFloat(SensitivityKey, 1f);
+        WalkMotion = Mathf.Clamp01(PlayerPrefs.GetFloat(WalkMotionKey, .6f));
         bool fullScreen = PlayerPrefs.GetInt(FullScreenKey, Screen.fullScreen ? 1 : 0) == 1;
 
         masterVolumeSlider.SetValueWithoutNotify(masterVolume);
@@ -196,10 +228,12 @@ public class GameSettingsUI : MonoBehaviour
     {
         uiBackground.SetActive(true);
         settingsPanel.SetActive(true);
+        Sfx.UI("ui_open");
     }
 
     public void CloseSettings()
     {
+        if (settingsPanel.activeSelf) Sfx.UI("ui_close");
         settingsPanel.SetActive(false);
         controlKeyBackground.SetActive(false);
         uiBackground.SetActive(false);
@@ -210,6 +244,7 @@ public class GameSettingsUI : MonoBehaviour
     {
         bool shouldOpen = !controlKeyBackground.activeSelf;
         controlKeyBackground.SetActive(shouldOpen);
+        Sfx.UI(shouldOpen ? "ui_controls" : "ui_back");
 
         if (shouldOpen)
             controlKeyOpenedFrame = Time.frameCount;
@@ -217,6 +252,7 @@ public class GameSettingsUI : MonoBehaviour
 
     public void QuitGame()
     {
+        Sfx.UI("ui_exit");
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -227,11 +263,13 @@ public class GameSettingsUI : MonoBehaviour
     public void OpenQuitConfirm()
     {
         uiBackground.SetActive(true);
+        Sfx.UI("ui_confirm");
         quitConfirmPanel.SetActive(true);
     }
 
     public void CloseQuitConfirm()
     {
+        Sfx.UI("ui_back");
         quitConfirmPanel.SetActive(false);
         uiBackground.SetActive(false);
     }

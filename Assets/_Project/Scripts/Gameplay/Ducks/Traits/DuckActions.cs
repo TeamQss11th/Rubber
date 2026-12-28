@@ -47,6 +47,7 @@ namespace Rubber.Gameplay.Ducks.Traits
         private IEnumerator Stab()
         {
             stabbing = true;
+            Sfx.Play("knife_out");
             Vector3 thrust = knife.parent.InverseTransformVector(context.Transform.forward * .18f);
             for (float t = 0; t < 1f && context.Duck.IsHeld; t += Time.deltaTime / .32f)
             {
@@ -54,6 +55,7 @@ namespace Rubber.Gameplay.Ducks.Traits
                 yield return null;
             }
             knife.localPosition = rest;
+            Sfx.Play("knife_back");
             stabbing = false;
         }
     }
@@ -76,6 +78,7 @@ namespace Rubber.Gameplay.Ducks.Traits
             var camera = player.GetComponentInChildren<Camera>();
             if (!camera) return TraitInteractionResult.Continue;
             nextShot = Time.time + .22f;
+            Sfx.Play("toy_launch");
             Vector3 origin = template.position;
             Vector3 direction = camera.transform.forward;
             var shot = Object.Instantiate(template, origin,
@@ -92,9 +95,10 @@ namespace Rubber.Gameplay.Ducks.Traits
             while (shot)
             {
                 float distance = 10f * Time.deltaTime;
-                if (Physics.Raycast(shot.position, direction, distance, Physics.DefaultRaycastLayers,
+                if (Physics.Raycast(shot.position, direction, out var hit, distance, Physics.DefaultRaycastLayers,
                         QueryTriggerInteraction.Ignore))
                 {
+                    Sfx.Play("toy_hit", hit.point);
                     Object.Destroy(shot.gameObject);
                     yield break;
                 }
@@ -144,6 +148,11 @@ namespace Rubber.Gameplay.Ducks.Traits
 
         public override TraitInteractionResult OnInteract(GameObject player)
         {
+            if (Sfx.Near(context.Transform.position))
+            {
+                Sfx.Play("chicken", context.Transform.position);
+                return TraitInteractionResult.Consumed;
+            }
             source.volume = GameSettingsUI.SfxVolume;
             source.Play();
             return TraitInteractionResult.Consumed;

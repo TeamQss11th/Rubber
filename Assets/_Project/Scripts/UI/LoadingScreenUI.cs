@@ -38,6 +38,7 @@ public class LoadingScreenUI : MonoBehaviour
         yield return null;
         loadingContent.SetActive(false);
         yield return Fade(1,0,.6f);
+        Sfx.UI("ui_ready");
         IsLoading=false;Destroy(root);
     }
 
@@ -45,6 +46,7 @@ public class LoadingScreenUI : MonoBehaviour
         float minimumLoadingTime, float tipInterval, LoadingTips tips)
     {
         IsLoading = true;
+        Sfx.UI("ui_load", .38f, .23f);
         Time.timeScale = 1f;
         StartCoroutine(LoadScene(transitionRoot, sceneName, fadeDuration,
             minimumLoadingTime, tipInterval, tips));
@@ -83,6 +85,7 @@ public class LoadingScreenUI : MonoBehaviour
             {
                 tipIndex = (tipIndex + Random.Range(1, tips.Count)) % tips.Count;
                 tipText.text = tips.GetTip(tipIndex);
+                Sfx.UI("ui_tip", .25f);
                 tipElapsed = 0f;
             }
             yield return null;
@@ -104,6 +107,7 @@ public class LoadingScreenUI : MonoBehaviour
         loadingBar.SetValueWithoutNotify(1);
         loadingContent.SetActive(false);
         yield return Fade(1f, 0f, fadeDuration);
+        Sfx.UI("ui_ready");
         IsLoading = false;
         Destroy(transitionRoot);
     }

@@ -19,6 +19,8 @@ namespace Rubber.Gameplay.Player
         private float stepDownDelay;
         private Vector3 spawnPosition;
         public bool IsGrounded { get; private set; }
+        internal float StepDelta { get; private set; }
+        internal bool HasWalkingSupport => IsGrounded || coyoteTimeRemaining > 0f;
 
         public void Configure(Transform cameraTransform, PlayerStats playerStats)
         {
@@ -54,6 +56,7 @@ namespace Rubber.Gameplay.Player
 
         private void FixedUpdate()
         {
+            StepDelta = 0f;
             stepDownDelay = Mathf.Max(0f, stepDownDelay - Time.fixedDeltaTime);
             bool hasMoveInput = moveInput.sqrMagnitude > .001f;
             Vector3 forward = Vector3.ProjectOnPlane(view ? view.forward : transform.forward, Vector3.up).normalized;
@@ -62,10 +65,14 @@ namespace Rubber.Gameplay.Player
             Vector3 bottom = body.position + capsule.center - Vector3.up * (capsule.height * 0.5f - capsule.radius);
             bool followEdge = body.linearVelocity.y <= .1f &&
                 body.linearVelocity.y >= -.6f && HasEdgeSupport(bottom, direction.normalized);
-            IsGrounded = followEdge || (body.linearVelocity.y <= 0.1f &&
-                Physics.SphereCast(bottom + Vector3.up * 0.05f, capsule.radius * 0.95f,
-                    Vector3.down, out RaycastHit ground, 0.13f, stats.GroundMask, QueryTriggerInteraction.Ignore) &&
-                Vector3.Angle(ground.normal, Vector3.up) <= stats.MaxSlopeAngle);
+            // Retain support across changes of slope while the foot probe still hits.
+            // Jumping explicitly clears IsGrounded, so ascent cannot refresh coyote time.
+            bool wasGrounded = IsGrounded;
+            RaycastHit ground = default;
+            IsGrounded = followEdge || (Physics.SphereCast(bottom + Vector3.up * .05f, capsule.radius * .95f,
+                Vector3.down, out ground, .13f, stats.GroundMask, QueryTriggerInteraction.Ignore) &&
+                Vector3.Angle(ground.normal, Vector3.up) <= stats.MaxSlopeAngle &&
+                (wasGrounded || body.linearVelocity.y <= .1f || Vector3.Dot(body.linearVelocity, ground.normal) <= .1f));
             if (!followEdge && hasMoveInput && stepDownDelay <= 0f && !jumpRequested && body.linearVelocity.y <= .1f &&
                 (IsGrounded || coyoteTimeRemaining > 0f))
                 IsGrounded |= TryStepDown();
@@ -93,6 +100,7 @@ namespace Rubber.Gameplay.Player
             if (body.constraints != constraints) body.constraints = constraints;
             if (jumping)
             {
+                Sfx.Play("jump", gain: .15f);
                 // Stronger upward gravity shortens the ascent. Increase the launch speed by the
                 // same factor so Jump Height still represents the approximate peak height.
                 velocity.y = Mathf.Sqrt(2f * Physics.gravity.magnitude *
@@ -105,6 +113,12 @@ namespace Rubber.Gameplay.Player
                 // Keep gravity from rolling the rounded foot off the lip.
                 velocity.y = 0f;
                 if (body.useGravity) body.AddForce(-Physics.gravity, ForceMode.Acceleration);
+            }
+            else if (IsGrounded && velocity.y > .1f && ground.normal.y > 0f)
+            {
+                // Don't carry the previous ramp's lift over a crest or a direction change.
+                float climb = -Vector3.Dot(horizontalVelocity, ground.normal) / ground.normal.y;
+                velocity.y = Mathf.Clamp(climb, 0f, velocity.y);
             }
             else if (!IsGrounded)
             {
@@ -192,6 +206,7 @@ namespace Rubber.Gameplay.Player
                 IsGrounded = true;
                 coyoteTimeRemaining = stats.CoyoteTime;
                 stepDownDelay = .06f;
+                StepDelta = rise;
                 if (playerCamera) playerCamera.SmoothStep(rise);
                 return true;
             }
@@ -240,6 +255,7 @@ namespace Rubber.Gameplay.Player
             if (drop <= .01f || drop > stats.StepHeight) return false;
             body.position -= Vector3.up * drop;
             var velocity = body.linearVelocity; velocity.y = 0; body.linearVelocity = velocity;
+            StepDelta = -drop;
             if (playerCamera) playerCamera.SmoothStep(-drop);
             return true;
         }

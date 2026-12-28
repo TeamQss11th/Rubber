@@ -1,4 +1,5 @@
 using Rubber.Gameplay.Ducks.Traits;
+using Rubber.Gameplay.Interaction;
 using UnityEngine;
 
 namespace Rubber.Gameplay.Ducks
@@ -23,10 +24,12 @@ namespace Rubber.Gameplay.Ducks
 
         private Transform holdAnchor;
         private RubberDuckInteractable heldDuck;
+        private ThrowableBall heldBall;
         private RubberDuckTraitController heldTraitController;
 
         public RubberDuckInteractable HeldDuck => heldDuck;
         public bool IsHoldingDuck => heldDuck;
+        public bool HandsFull => heldDuck || heldBall;
 
 #if UNITY_EDITOR
         private readonly DuckLocationGuide guide = new();
@@ -65,18 +68,38 @@ namespace Rubber.Gameplay.Ducks
 
         public bool TryPickUp(RubberDuckInteractable duck)
         {
-            if (!isActiveAndEnabled || !holdAnchor || !duck || !duck.Data || heldDuck)
+            if (!isActiveAndEnabled || !holdAnchor || !duck || !duck.Data || HandsFull)
                 return false;
 
             RubberDuckData data = duck.Data;
             holdAnchor.localPosition = heldLocalPosition + data.HeldPositionOffset;
             holdAnchor.localRotation = Quaternion.Euler(heldLocalEulerAngles) *
                                        Quaternion.Euler(data.HeldEulerAngleOffset);
+            bool floating = duck.TryGetComponent(out Rubber.World.VillaDuckBuoyancy water) && water.IsFloating;
+            bool stuck = data.Id == 2019 && duck.GetComponent<Rigidbody>().isKinematic;
             if (!duck.BeginCarry(this, holdAnchor))
                 return false;
 
             heldDuck = duck;
+            Sfx.Play("reach", gain: .28f);
+            if (floating) Sfx.Play("duck_lift");
+            if (stuck) Sfx.Play("wall_peel");
+            Sfx.Play("grab", gain: .54f, delay: .045f);
+            Sfx.Play("compress", gain: .3f, delay: .1f);
+            Sfx.Play("duck_" + data.Id, gain: .69f, delay: .16f);
             heldTraitController = duck.GetComponent<RubberDuckTraitController>();
+            return true;
+        }
+
+        internal bool TryPickUpBall(ThrowableBall ball)
+        {
+            if (!isActiveAndEnabled || !holdAnchor || !ball || HandsFull) return false;
+            holdAnchor.localPosition = heldLocalPosition;
+            holdAnchor.localRotation = Quaternion.identity;
+            if (!ball.BeginCarry(this, holdAnchor)) return false;
+            heldBall = ball;
+            Sfx.Play("reach", gain: .28f);
+            Sfx.Play("grab", gain: .45f, delay: .045f);
             return true;
         }
 
@@ -86,20 +109,28 @@ namespace Rubber.Gameplay.Ducks
                    heldTraitController.TryInteract(gameObject);
         }
 
-        public bool IsCharging => preparingRelease && heldDuck && heldTime >= chargeDelay;
+        public bool IsCharging => preparingRelease && HandsFull && heldTime >= chargeDelay;
         public float Charge => Mathf.Clamp01((heldTime - chargeDelay) / chargeDuration);
 
         public void BeginRelease()
         {
-            if (!isActiveAndEnabled || !heldDuck || preparingRelease) return;
+            if (!isActiveAndEnabled || !HandsFull || preparingRelease) return;
             preparingRelease = true;
             heldTime = 0f;
         }
 
         public void UpdateCharge(float deltaTime)
         {
-            if (!preparingRelease || !heldDuck) return;
+            if (!preparingRelease || !HandsFull) return;
+            bool charging = IsCharging;
+            float before = Charge;
             heldTime += deltaTime;
+            if (IsCharging && !charging && Charge < 1) Sfx.Play("charge", gain: .48f);
+            if (Charge >= 1)
+            {
+                if (before < 1) { Sfx.Stop("charge"); Sfx.Play("charge_full"); }
+                Sfx.Loop("charge_hold", transform, .27f, true);
+            }
         }
 
         public bool FinishRelease()
@@ -108,12 +139,16 @@ namespace Rubber.Gameplay.Ducks
             float speed = heldTime < chargeDelay ? 0f :
                 Mathf.Lerp(Mathf.Min(minThrowSpeed, maxThrowSpeed), maxThrowSpeed, Charge);
             CancelRelease();
-            return TryRelease(speed);
+            bool released = TryRelease(speed);
+            if (!released && speed > 0) Sfx.Play("charge_cancel");
+            return released;
         }
 
         public void CancelRelease()
         {
             if (!preparingRelease) return;
+            Sfx.Stop("charge");
+            Sfx.Stop("charge_hold", transform);
             preparingRelease = false;
             heldTime = 0f;
         }
@@ -128,7 +163,7 @@ namespace Rubber.Gameplay.Ducks
 
         private bool TryRelease(float speed)
         {
-            if (!isActiveAndEnabled || !heldDuck) return false;
+            if (!isActiveAndEnabled || !HandsFull) return false;
 
             Vector3 forward = view.forward;
 
@@ -137,14 +172,37 @@ namespace Rubber.Gameplay.Ducks
             // Keep the horizontal reach fixed until the maximum distance along the view ray is reached.
             float placementDistance = dropDistance / Mathf.Max(horizontalFraction, minimumHorizontalFraction);
             Vector3 castOrigin = view.position;
-            if (Physics.SphereCast(castOrigin, 0.2f, forward, out RaycastHit obstruction,
+            float radius = heldBall ? heldBall.Radius + .01f : .2f;
+            if (Physics.SphereCast(castOrigin, radius, forward, out RaycastHit obstruction,
                     placementDistance, dropSurfaceLayers, QueryTriggerInteraction.Ignore))
             {
                 placementDistance = obstruction.distance - 0.1f;
-                if (placementDistance < 0.6f) return false;
+                if (placementDistance < 0.6f)
+                {
+                    Sfx.Play("deny");
+                    return false;
+                }
             }
 
             Vector3 dropPosition = castOrigin + forward * placementDistance;
+            if (heldBall)
+            {
+                if (Physics.CheckSphere(dropPosition, radius, dropSurfaceLayers, QueryTriggerInteraction.Ignore))
+                {
+                    Sfx.Play("deny");
+                    return false;
+                }
+                heldBall.ReleaseAt(dropPosition, forward * speed);
+                heldBall = null;
+            }
+            else ReleaseDuck(dropPosition, forward, speed);
+            Sfx.Play(speed <= 0 ? "drop" : speed >= maxThrowSpeed * .95f ? "throw_full" :
+                speed >= maxThrowSpeed * .55f ? "throw_mid" : "throw_short");
+            return true;
+        }
+
+        private void ReleaseDuck(Vector3 dropPosition, Vector3 forward, float speed)
+        {
             Vector3 towardPlayer = Vector3.ProjectOnPlane(transform.position - dropPosition, Vector3.up);
             if (towardPlayer.sqrMagnitude < 0.001f)
                 towardPlayer = Vector3.Cross(Vector3.up, view.right);
@@ -154,7 +212,13 @@ namespace Rubber.Gameplay.Ducks
             heldTraitController = null;
             Quaternion rotation = speed > 0f ? view.rotation : Quaternion.LookRotation(towardPlayer, Vector3.up);
             duck.ReleaseAt(dropPosition, rotation, forward * speed);
-            return true;
+        }
+
+        internal void Forget(ThrowableBall ball)
+        {
+            if (heldBall != ball) return;
+            CancelRelease();
+            heldBall = null;
         }
 
         internal void Forget(RubberDuckInteractable duck)
