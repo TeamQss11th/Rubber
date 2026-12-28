@@ -47,7 +47,7 @@ namespace Rubber.EditorTools
                 yield return new WaitForSecondsRealtime(2);
                 var menu=UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>();Assert(menu!=null,"MainMenu ready");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/menu.png"));
-                menu.StartGame();menu.StartGame();yield return WaitScene("Modern Villa");yield return null;
+                menu.StartGame();menu.StartGame();yield return WaitScene("GameplayScene");yield return null;
                 var flow=UnityEngine.Object.FindAnyObjectByType<Flow>();Assert(flow&&flow.registry.TotalDuckCount==25&&flow.registry.ReturnedCount==0,"menu starts 25-duck game");
                 Assert(flow.input.enabled&&flow.counter.text=="00 / 25"&&Time.timeScale==1,"HUD/input/time ready after loading");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/gameplay.png"));
@@ -65,11 +65,20 @@ namespace Rubber.EditorTools
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Escape));yield return null;yield return null;
                 Assert(flow.input.enabled&&Time.timeScale==1&&Cursor.lockState==CursorLockMode.Locked,"Escape resume restores gameplay and cursor");
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());yield return null;
-                var ducks=UnityEngine.Object.FindObjectsByType<RubberDuckInteractable>();foreach(var duck in ducks)Assert(flow.registry.TryRegister(duck),"progress registration "+duck.Data.Id);
-                Assert(flow.CurrentPhase==Flow.Phase.Complete&&flow.completePanel.activeSelf&&!flow.input.enabled&&flow.counter.text=="25 / 25","25 returns produce completion and block gameplay");
-                Assert(!flow.registry.TryRegister(ducks[0]),"duplicate does not count");
+                var ducks=UnityEngine.Object.FindObjectsByType<RubberDuckInteractable>();
+                int celebrations=0;
+                flow.registry.AllDucksReturned+=()=>celebrations++;
+                foreach(var duck in ducks)Assert(flow.registry.TryRegister(duck),"progress registration "+duck.Data.Id);
+                Assert(flow.CurrentPhase==Flow.Phase.Playing&&!flow.completePanel.activeSelf&&flow.input.enabled&&
+                    flow.detector.enabled&&flow.reticle.activeSelf&&Time.timeScale==1&&flow.counter.text=="25 / 25",
+                    "all ducks home keeps controls, interaction and time running");
+                Assert(!flow.registry.TryRegister(ducks[0])&&celebrations==1,"celebrate only once");
+                var completedAt=flow.ElapsedSeconds;
+                yield return new WaitForSecondsRealtime(.8f);
+                Assert(flow.ElapsedSeconds>completedAt,"session continues after last return");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/complete.png"));
-                var old=flow;flow.Restart();yield return WaitScene("Modern Villa",old);yield return null;
+                flow.Pause();Assert(flow.pausePanel.activeSelf,"pause still available after collection");
+                var old=flow;flow.Restart();yield return WaitScene("GameplayScene",old);yield return null;
                 flow=UnityEngine.Object.FindAnyObjectByType<Flow>();Assert(flow.registry.ReturnedCount==0&&flow.registry.TotalDuckCount==25&&flow.input.enabled&&Time.timeScale==1,"restart resets collection/input/time");
                 flow.Pause();flow.ReturnToMenu();yield return WaitScene("MainMenu");yield return new WaitForSecondsRealtime(.3f);
                 Assert(UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>()&&Time.timeScale==1&&Cursor.lockState==CursorLockMode.None,"return to menu resets time/cursor");

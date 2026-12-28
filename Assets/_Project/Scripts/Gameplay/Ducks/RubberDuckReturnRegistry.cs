@@ -25,6 +25,7 @@ namespace Rubber.Gameplay.Ducks
         }
         public int RemainingCount => CurrentProgress.RemainingCount;
         public bool IsComplete => CurrentProgress.IsComplete;
+        public RubberDuckInteractable LastReturned { get; private set; }
         public DuckCollectionProgress CurrentProgress => new(ReturnedCount, TotalDuckCount);
 
         public event Action<RubberDuckData> DuckReturned;
@@ -63,6 +64,10 @@ namespace Rubber.Gameplay.Ducks
                 return false;
             }
 
+            LastReturned = duck;
+            // Leave the splash audible before the collection chime.
+            Sfx.UI("score", .42f, IsComplete ? .05f : .26f);
+            if (!IsComplete) Sfx.UI("counter", .28f, .4f);
             DuckReturned?.Invoke(data);
             ProgressChanged?.Invoke(CurrentProgress);
             if (!completionRaised && IsComplete)
