@@ -20,6 +20,8 @@ namespace Rubber.Core
         public GameObject loadingPanel;
         public LoadingTips tips;
         public Phase CurrentPhase { get; private set; }
+        public DuckCollectionProgress DisplayedProgress { get; private set; }
+        public bool ShowingHomecoming { get; private set; }
         public float ElapsedSeconds { get; private set; }
         void Awake()
         {
@@ -53,7 +55,11 @@ namespace Rubber.Core
                 else if(CurrentPhase==Phase.Paused){if(settings.IsSettingsOpen)settings.HandleBack();else Resume();}
             }
         }
-        void Progress(DuckCollectionProgress p)=>counter.text=$"{p.ReturnedCount:00} / {p.TotalCount:00}";
+        void Progress(DuckCollectionProgress p)
+        {
+            DisplayedProgress=p;
+            counter.text=$"{p.ReturnedCount:00} / {p.TotalCount:00}";
+        }
         void SetControl(bool enabled)
         {
             if(input.enabled!=enabled)input.enabled=enabled;
@@ -79,7 +85,7 @@ namespace Rubber.Core
         System.Collections.IEnumerator PreviewHomecoming()
         {
             var hud = counter.canvas.transform;
-            if (hud.Find("Duck homecoming")) yield break;
+            if (ShowingHomecoming) yield break;
             previewing = true;
             var objective = hud.Find("Objective");
             bool restoreObjective = objective && objective.gameObject.activeSelf;
@@ -87,7 +93,7 @@ namespace Rubber.Core
             Progress(new DuckCollectionProgress(count, count));
             Sfx.UI("complete", .55f, .28f);
             StartCoroutine(DuckHomecoming.Preview(registry.transform, input.GetComponentInChildren<Camera>().transform, count));
-            yield return DuckHomecomingHud.Show(counter, completePanel, count);
+            yield return ShowHomecoming();
             // A real return may have occurred while the preview was visible.
             Progress(registry.CurrentProgress);
             if (!registry.IsComplete)
@@ -108,7 +114,13 @@ namespace Rubber.Core
 #if UNITY_EDITOR
             if (previewing) return;
 #endif
-            StartCoroutine(DuckHomecomingHud.Show(counter, completePanel, registry.TotalDuckCount));
+            StartCoroutine(ShowHomecoming());
+        }
+        System.Collections.IEnumerator ShowHomecoming()
+        {
+            ShowingHomecoming = true;
+            yield return DuckHomecomingHud.Show(counter, completePanel, registry.TotalDuckCount);
+            ShowingHomecoming = false;
         }
         public void Restart()=>Navigate(gameObject.scene.name);
         public void ReturnToMenu()=>Navigate("MainMenu");

@@ -102,12 +102,15 @@ public class GameSettingsUI : MonoBehaviour
             var readout = Instantiate(level.GetComponent<Rubber.UI.PoolSliderReadout>(), parent);
             readout.Bind(slider);
             readout.name = "Walk motion level";
-            var shift = Vector2.down * 60;
-            label.rectTransform.anchoredPosition += shift;
-            ((RectTransform)slider.transform).anchoredPosition += shift;
-            ((RectTransform)readout.transform).anchoredPosition += shift;
-            ((RectTransform)controlKeyButton.transform).anchoredPosition += shift;
-            var language = parent.GetComponentInParent<Rubber.UI.PoolMenuLanguage>(true);
+            // Fit three control rows between the language row and the footer rule.
+            if (parent.Find("CONTROLS") is RectTransform heading)
+                heading.anchoredPosition += Vector2.up * 14;
+            foreach (var item in new[] { sensitivitySlider.transform, caption.transform, level })
+                ((RectTransform)item).anchoredPosition += Vector2.up * 21;
+            foreach (var item in new[] { slider.transform, label.transform, readout.transform })
+                ((RectTransform)item).anchoredPosition += Vector2.down * 33;
+            ((RectTransform)controlKeyButton.transform).anchoredPosition += Vector2.down * 24;
+            var language = parent.root.GetComponentInChildren<Rubber.UI.PoolMenuLanguage>(true);
             if (language) language.AddCaption(label, "Walk motion", "걷기 시점 흔들림");
             else label.text = "Walk motion";
         }

@@ -13,7 +13,8 @@ namespace Rubber.Core
             var objective = hud.Find("Objective");
             if (objective) objective.gameObject.SetActive(false);
             var icon = counter.transform.parent.Find("Duck");
-            if (icon && !icon.parent.Find("Homecoming badge")) Pin(icon);
+            var visibleIcon = counter.transform.parent.Find("Collection duck");
+            if (icon && !icon.parent.Find("Homecoming badge")) Pin(visibleIcon ? visibleIcon : icon);
 
             var card = Rect("Duck homecoming", hud, new Vector2(604, 158), Vector2.zero);
             card.SetAsFirstSibling();
@@ -34,7 +35,7 @@ namespace Rubber.Core
                 Pin(stamp);
             }
 
-            bool ko = Application.systemLanguage == SystemLanguage.Korean;
+            bool ko = Rubber.UI.PoolMenuLanguage.Korean;
             TMP_FontAsset font = Resources.Load<TMP_FontAsset>(ko ?
                 "Fonts & Materials/NotoSansKR-Bold SDF" : "Fonts & Materials/Manrope-Bold SDF");
             if (!font) { font = counter.font; ko = false; }
@@ -68,8 +69,10 @@ namespace Rubber.Core
 
         private static void Pin(Transform icon)
         {
-            var rect = Rect("Homecoming badge", icon.parent, new Vector2(106, 106),
-                ((RectTransform)icon).anchoredPosition);
+            var target = (RectTransform)icon;
+            var rect = Rect("Homecoming badge", icon.parent, target.sizeDelta * 1.08f, target.anchoredPosition);
+            rect.anchorMin = target.anchorMin;
+            rect.anchorMax = target.anchorMax;
             rect.SetSiblingIndex(icon.GetSiblingIndex());
             rect.gameObject.AddComponent<HomecomingBadge>().raycastTarget = false;
         }

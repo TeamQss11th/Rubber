@@ -29,11 +29,10 @@ namespace Rubber.UI
 
         void Awake()
         {
-            korean = PlayerPrefs.GetString("Settings.MenuLanguage", "en") == "ko";
             var count = (RectTransform)flow.counter.transform.parent;
             Place(count, Vector2.zero, 228, 67, 372, 66);
             duck.enabled = false;
-            Art(count, "Duck", duckArt, 32, 33, 64, 64);
+            Art(count, "Collection duck", duckArt, 32, 33, 64, 64);
             Art(count, "Slash", slash, 144, 32, 14, 32).color = new Color(1, 1, 1, .72f);
             for (int i = 0; i < numbers.Length; i++)
             {
@@ -54,15 +53,21 @@ namespace Rubber.UI
             pauseHint = Instantiate(flow.counter, transform);
             flow.counter.enabled = false;
             pauseHint.name = "Pause shortcut";
+            Place(pauseHint.rectTransform, Vector2.right, -174, 67, 240, 56);
+            objective.rectTransform.anchoredPosition = new Vector2(0, -146);
+            controls.gameObject.SetActive(false);
+            RefreshLanguage();
+        }
+
+        void RefreshLanguage()
+        {
+            korean = PoolMenuLanguage.Korean;
             Format(pauseHint, 24, korean ? hangul : latin);
             pauseHint.alignment = TextAlignmentOptions.Right;
             pauseHint.text = "<color=#FFCA3E>ESC</color>   " + (korean ? "일시정지" : "Pause");
-            Place(pauseHint.rectTransform, Vector2.right, -174, 67, 240, 56);
 
             var face = korean ? hangul : latin;
             Format(objective, 26, face);
-            objective.rectTransform.anchoredPosition = new Vector2(0, -146);
-            controls.gameObject.SetActive(false);
             objective.text = korean ? "오리를 찾아 두 수영장 중 한 곳으로 데려오세요." :
                 "Find the ducks and bring them back to either pool.";
             StylePause(face);
@@ -70,18 +75,20 @@ namespace Rubber.UI
 
         void LateUpdate()
         {
+            if (korean != PoolMenuLanguage.Korean) RefreshLanguage();
             bool playing = flow.CurrentPhase == VillaGameFlow.Phase.Playing && !LoadingScreenUI.IsLoading;
             var count = flow.counter.transform.parent.gameObject;
             if (count.activeSelf != playing)
             {
                 count.SetActive(playing);
                 pauseHint.gameObject.SetActive(playing);
-                dial.gameObject.SetActive(playing);
             }
+            bool showClock = playing && !flow.ShowingHomecoming;
+            if (dial.gameObject.activeSelf != showClock) dial.gameObject.SetActive(showClock);
             bool paused = flow.pausePanel.activeInHierarchy;
             if (paused && !wasPaused) actions[0].Select();
             wasPaused = paused;
-            bool hints = playing && flow.ElapsedSeconds < 10;
+            bool hints = showClock && !flow.registry.IsComplete && flow.ElapsedSeconds < 10;
             if (objective.gameObject.activeSelf != hints)
             {
                 objective.gameObject.SetActive(hints);
@@ -89,7 +96,7 @@ namespace Rubber.UI
             if (!playing) return;
             if (hints) objective.alpha = Mathf.Clamp01(10 - flow.ElapsedSeconds);
             dial.localRotation = Quaternion.Euler(0, 0, -15f * dayCycle.hour);
-            int found = flow.registry.ReturnedCount, total = flow.registry.TotalDuckCount;
+            int found = flow.DisplayedProgress.ReturnedCount, total = flow.DisplayedProgress.TotalCount;
             if (found == lastCount && total == lastTotal) return;
             lastCount = found;
             lastTotal = total;

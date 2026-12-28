@@ -7,12 +7,20 @@ namespace Rubber.UI
     public sealed class PoolMenuLanguage : MonoBehaviour
     {
         const string Preference = "Settings.MenuLanguage";
-        public static bool Korean => PlayerPrefs.GetString(Preference, "en") == "ko";
+        public static bool Korean { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void ReadLanguage() => Korean = PlayerPrefs.GetString(Preference, "en") == "ko";
 
         public void AddCaption(TMP_Text label, string english, string korean)
         {
-            System.Array.Resize(ref captions, captions.Length + 1);
-            captions[captions.Length - 1] = new Caption { label = label, english = english, korean = korean };
+            int index = System.Array.FindIndex(captions, caption => caption.label == label);
+            if (index < 0)
+            {
+                index = captions.Length;
+                System.Array.Resize(ref captions, index + 1);
+            }
+            captions[index] = new Caption { label = label, english = english, korean = korean };
             Apply(Korean);
         }
 
@@ -39,6 +47,7 @@ namespace Rubber.UI
 
         void Choose(bool korean)
         {
+            Korean = korean;
             Apply(korean);
             PlayerPrefs.SetString(Preference, korean ? "ko" : "en");
             PlayerPrefs.Save();

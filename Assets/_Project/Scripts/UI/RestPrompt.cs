@@ -52,7 +52,7 @@ namespace Rubber.UI
             if (player.IsResting)
             {
                 if (!wasResting) hideAt = Time.time + standHintSeconds;
-                if (!player.IsStandingUp && Time.time < hideAt) hint = stand;
+                if (!player.IsStandingUp && Time.time < hideAt) hint = PoolMenuLanguage.Korean ? stand : "Stand up";
             }
             else
             {
@@ -61,8 +61,8 @@ namespace Rubber.UI
                     available = player.AvailablePose;
                     nextProbe = Time.time + .05f;
                 }
-                if (available == PlayerRest.Pose.Seat) hint = sit;
-                if (available == PlayerRest.Pose.Reclined) hint = lieDown;
+                if (available == PlayerRest.Pose.Seat) hint = PoolMenuLanguage.Korean ? sit : "Sit";
+                if (available == PlayerRest.Pose.Reclined) hint = PoolMenuLanguage.Korean ? lieDown : "Lie down";
             }
             wasResting = player.IsResting;
             if (hint != null && actionLabel.text != hint) actionLabel.text = hint;

@@ -14,7 +14,28 @@ namespace Rubber.UI
         float progress;
         bool returning;
 
-        void Awake() => guide = GetComponent<CanvasGroup>();
+        void Awake()
+        {
+            guide = GetComponent<CanvasGroup>();
+            var language = transform.root.GetComponentInChildren<PoolMenuLanguage>(true);
+            var drop = transform.Find("Keys/Drop duck");
+            var key = transform.Find("Keys/G");
+            if (!language || !drop || !key) return;
+
+            // Use the same action rows in the menu and the pause drawer.
+            var action = drop.GetComponent<TMPro.TMP_Text>();
+            var binding = key.GetComponent<TMPro.TMP_Text>();
+            var rest = Instantiate(action, drop.parent);
+            var restKey = Instantiate(binding, key.parent);
+            rest.name = "Rest";
+            restKey.name = "R";
+            rest.rectTransform.anchoredPosition += Vector2.down * 216f;
+            restKey.rectTransform.anchoredPosition += Vector2.down * 216f;
+            restKey.text = "R";
+            language.AddCaption(action, "Drop / throw", "내려놓기 / 던지기");
+            language.AddCaption(binding, "Tap / hold G", "G 짧게 / 길게");
+            language.AddCaption(rest, "Rest / stand up", "휴식 / 일어나기");
+        }
 
         void OnEnable()
         {
