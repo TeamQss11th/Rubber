@@ -23,7 +23,6 @@ namespace Rubber.UI
         int current;
         GameObject popup;
         Vector2 lastPointer;
-        float velocity;
         static bool introShown;
         public bool IsIntroducing => intro && intro.gameObject.activeSelf;
 
@@ -54,8 +53,12 @@ namespace Rubber.UI
                 navigation.selectOnLeft = navigation.selectOnRight = null;
                 choices[i].navigation = navigation;
             }
-            focusDot.anchorMin = focusDot.anchorMax = Vector2.one * .5f;
-            AlignDot(focusDot, choices[0], true);
+            if (focusDot) focusDot.gameObject.SetActive(false);
+            if (quitDot) quitDot.gameObject.SetActive(false);
+            for (int i = 0; i < choices.Length; i++)
+                MenuRipple.Attach(choices[i]);
+            MenuRipple.Attach(cancelQuit);
+            MenuRipple.Attach(confirmQuit);
         }
 
         IEnumerator Start()
@@ -102,16 +105,13 @@ namespace Rubber.UI
             if (popup != open)
             {
                 popup = open;
-                velocity = 0;
                 foreach (Button option in choices) option.interactable = !open;
                 if (open) (open == confirmation ? cancelQuit : firstSetting).Select();
                 else Select(current);
-                if (open == confirmation && quitDot) AlignDot(quitDot, cancelQuit, true);
             }
-            if (open == confirmation && quitDot)
+            if (open == confirmation)
             {
                 if (!events.currentSelectedGameObject && cancelQuit.IsInteractable()) cancelQuit.Select();
-                AlignDot(quitDot, events.currentSelectedGameObject == confirmQuit.gameObject ? confirmQuit : cancelQuit);
             }
             if (open) return;
 
@@ -131,23 +131,6 @@ namespace Rubber.UI
                     Select(i);
             }
             if (!events.currentSelectedGameObject) choices[current].Select();
-
-            AlignDot(focusDot, choices[current]);
-        }
-
-        void AlignDot(RectTransform dot, Button choice, bool snap = false)
-        {
-            Vector2 p = dot.anchoredPosition;
-            var position = ((RectTransform)choice.transform).anchoredPosition;
-            if (dot == focusDot)
-            {
-                var label = choice.GetComponentInChildren<TMPro.TMP_Text>();
-                p.x = -label.preferredWidth * .5f - 18f;
-                p.y = snap ? position.y : Mathf.SmoothDamp(p.y, position.y, ref velocity, .07f, Mathf.Infinity, Time.unscaledDeltaTime);
-            }
-            else
-                p.x = snap ? position.x : Mathf.SmoothDamp(p.x, position.x, ref velocity, .07f, Mathf.Infinity, Time.unscaledDeltaTime);
-            dot.anchoredPosition = p;
         }
     }
 }
