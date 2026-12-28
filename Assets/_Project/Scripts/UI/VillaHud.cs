@@ -23,6 +23,8 @@ namespace Rubber.UI
         static readonly Color Gold = new Color32(255, 202, 62, 255);
         TMP_Text pauseHint;
         RectTransform dial;
+        CanvasGroup[] restFade;
+        float visibility = 1f;
         readonly RawImage[] numbers = new RawImage[4];
         int lastCount = -1, lastTotal = -1;
         bool korean, wasPaused;
@@ -43,8 +45,8 @@ namespace Rubber.UI
             }
 
             // The top edge of the screen clips the upper half of the rotating disc.
-            var clock = Art(transform, "Day and night", clockArt, 0, 0, 212, 212);
-            clock.color = new Color(1, 1, 1, .65f);
+            var clock = Art(transform, "Day and night", clockArt, 0, 0, 158, 158);
+            clock.color = new Color(1, 1, 1, .42f);
             dial = clock.rectTransform;
             dial.anchorMin = dial.anchorMax = new Vector2(.5f, 1);
 
@@ -54,9 +56,26 @@ namespace Rubber.UI
             flow.counter.enabled = false;
             pauseHint.name = "Pause shortcut";
             Place(pauseHint.rectTransform, Vector2.right, -174, 67, 240, 56);
-            objective.rectTransform.anchoredPosition = new Vector2(0, -146);
+            objective.rectTransform.anchoredPosition = new Vector2(0, -119);
             controls.gameObject.SetActive(false);
+            // Keep pause, settings and the collection celebration independent.
+            restFade = new[] { Group(count.gameObject), Group(clock.gameObject),
+                Group(pauseHint.gameObject), Group(objective.gameObject), Group(flow.reticle) };
             RefreshLanguage();
+        }
+
+        static CanvasGroup Group(GameObject target) =>
+            target.TryGetComponent<CanvasGroup>(out var group) ? group : target.AddComponent<CanvasGroup>();
+
+        void FadeForRest()
+        {
+            var rest = flow.input.Rest;
+            bool resting = rest && rest.IsResting && !rest.IsStandingUp;
+            float next = Mathf.MoveTowards(visibility, resting ? 0 : 1, Time.deltaTime / (resting ? 1.05f : .55f));
+            if (next == visibility) return;
+            visibility = next;
+            float opacity = Mathf.SmoothStep(0, 1, visibility);
+            foreach (var group in restFade) group.alpha = opacity;
         }
 
         void RefreshLanguage()
@@ -68,7 +87,7 @@ namespace Rubber.UI
 
             var face = korean ? hangul : latin;
             Format(objective, 26, face);
-            objective.text = korean ? "오리를 찾아 두 수영장 중 한 곳으로 데려오세요." :
+            objective.text = korean ? "섬 곳곳에 숨은 러버덕을 수영장에 모아 보세요!" :
                 "Find the ducks and bring them back to either pool.";
             StylePause(face);
         }
@@ -94,6 +113,7 @@ namespace Rubber.UI
                 objective.gameObject.SetActive(hints);
             }
             if (!playing) return;
+            FadeForRest();
             if (hints) objective.alpha = Mathf.Clamp01(10 - flow.ElapsedSeconds);
             dial.localRotation = Quaternion.Euler(0, 0, -15f * dayCycle.hour);
             int found = flow.DisplayedProgress.ReturnedCount, total = flow.DisplayedProgress.TotalCount;
