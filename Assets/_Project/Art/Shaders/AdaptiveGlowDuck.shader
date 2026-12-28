@@ -33,6 +33,7 @@ Shader "Rubber/Adaptive Glow Duck"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #define _EMISSION 1
+            #define _DUCK_SOFT_AO 1
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             #include "ShaderGraph/VillaSunLighting.hlsl"
@@ -54,7 +55,7 @@ Shader "Rubber/Adaptive Glow Duck"
                 InitializeInputData(input, body.normalTS, inputData);
                 InitializeBakedGIData(input, inputData);
                 half4 mask = CalculateShadowMask(inputData);
-                AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData, body);
+                AmbientOcclusionFactor ao = VillaAmbientOcclusion(inputData, body);
                 half3 received = max(0, inputData.bakedGI) * ao.indirectAmbientOcclusion;
                 received += Incident(GetMainLight(inputData, mask, ao), inputData.normalWS);
                 #if defined(_ADDITIONAL_LIGHTS)

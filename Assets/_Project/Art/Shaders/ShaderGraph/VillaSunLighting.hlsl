@@ -34,6 +34,30 @@ half3 VillaGlobalIllumination(BRDFData brdfData, half3 bakedGI, half occlusion,
         positionWS, normalWS, viewWS, float2(0.0, 0.0));
 }
 
+AmbientOcclusionFactor VillaAmbientOcclusion(InputData inputData, SurfaceData surfaceData)
+{
+#if defined(_DUCK_SOFT_AO) && defined(_SCREEN_SPACE_OCCLUSION) && !defined(_SURFACE_TYPE_TRANSPARENT)
+    // The island's AO radius spans most of a duck. Smooth the screen-space term
+    // locally, keeping a little definition at the beak, wings and accessories.
+    float2 uv = inputData.normalizedScreenSpaceUV;
+    float2 stepUV = 2.5 / _ScaledScreenParams.xy;
+    half center = GetScreenSpaceAmbientOcclusion(uv).indirectAmbientOcclusion;
+    half sum = GetScreenSpaceAmbientOcclusion(uv + stepUV).indirectAmbientOcclusion
+             + GetScreenSpaceAmbientOcclusion(uv - stepUV).indirectAmbientOcclusion
+             + GetScreenSpaceAmbientOcclusion(uv + float2(stepUV.x, -stepUV.y)).indirectAmbientOcclusion
+             + GetScreenSpaceAmbientOcclusion(uv - float2(stepUV.x, -stepUV.y)).indirectAmbientOcclusion;
+    // Limit bleed from silhouettes and preserve authored material occlusion.
+    half blocked = min(1.5h * (1.0h - center), saturate(1.0h - (center + sum) * 0.2h));
+    blocked *= 0.18h + 0.38h * blocked;
+    AmbientOcclusionFactor ao;
+    ao.indirectAmbientOcclusion = min(surfaceData.occlusion, 1.0h - blocked);
+    ao.directAmbientOcclusion = 1.0h - blocked * _AmbientOcclusionParam.w;
+    return ao;
+#else
+    return CreateAmbientOcclusionFactor(inputData, surfaceData);
+#endif
+}
+
 // Keep URP's probe, lightmap and additional-light paths intact.
 half4 VillaFragmentPBR(InputData inputData, SurfaceData surfaceData)
 {
@@ -54,7 +78,7 @@ half4 VillaFragmentPBR(InputData inputData, SurfaceData surfaceData)
 
     BRDFData coatData = CreateClearCoatBRDFData(surfaceData, brdfData);
     half4 shadowMask = CalculateShadowMask(inputData);
-    AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData, surfaceData);
+    AmbientOcclusionFactor ao = VillaAmbientOcclusion(inputData, surfaceData);
     uint meshRenderingLayers = GetMeshRenderingLayer();
     Light mainLight = GetMainLight(inputData, shadowMask, ao);
     MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
