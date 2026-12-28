@@ -4,16 +4,28 @@ namespace Rubber.Gameplay.Ducks.Traits
 {
     internal sealed class BalloonTrait : DuckTrait
     {
+        private Rubber.World.VillaDuckBuoyancy buoyancy;
+
         protected override RubberDuckTraitExecution Setup()
         {
             context.Rigidbody.mass = .01125f;
+            buoyancy = context.Duck.GetComponent<Rubber.World.VillaDuckBuoyancy>();
             return new(false, 0f);
         }
 
         public override void OnInterval()
         {
-            if (!context.Duck.IsHeld && !context.Rigidbody.isKinematic)
-                context.Rigidbody.AddForce(-Physics.gravity * .72f, ForceMode.Acceleration);
+            var body = context.Rigidbody;
+            if (context.Duck.IsHeld || body.isKinematic || body.IsSleeping()) return;
+
+            // Keep the balloon light. Once afloat, the pool supplies its own drag.
+            Vector3 acceleration = -Physics.gravity * .72f;
+            if (!buoyancy || !buoyancy.IsFloating)
+            {
+                Vector3 velocity = body.linearVelocity;
+                acceleration -= velocity * (1.25f + .045f * velocity.magnitude);
+            }
+            body.AddForce(acceleration, ForceMode.Acceleration);
         }
     }
 
@@ -131,8 +143,27 @@ namespace Rubber.Gameplay.Ducks.Traits
     internal sealed class HoverTrait : DuckTrait
     {
         internal const float Height = .35f;
+        private const float AirDrag = 1.25f;
+        private const float MaxVerticalAcceleration = 23f;
+        private const float BrakingAcceleration = 16f;
         private ParticleSystem flame;
         private readonly RaycastHit[] hits = new RaycastHit[16];
+
+        internal static Vector3 LimitDive(Vector3 origin, Vector3 launch)
+        {
+            if (launch.y >= 0f) return launch;
+            float clearance = float.PositiveInfinity;
+            if (Physics.Raycast(origin, Vector3.down, out var hit, 100f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                clearance = hit.distance;
+            var pool = Rubber.World.VillaPoolWater.FindAt(origin);
+            if (pool) clearance = Mathf.Min(clearance, origin.y - pool.Height);
+
+            // Scale the whole launch vector to keep the aim angle when a short
+            // drop doesn't leave enough room to brake at full throw speed.
+            float safeSpeed = Mathf.Sqrt(2f * BrakingAcceleration * Mathf.Max(.04f, clearance - Height));
+            return launch * Mathf.Min(1f, safeSpeed / -launch.y);
+        }
 
         protected override RubberDuckTraitExecution Setup()
         {
@@ -154,9 +185,8 @@ namespace Rubber.Gameplay.Ducks.Traits
             if (!context.Duck.IsHovering || context.Duck.IsHeld) return;
 
             Rigidbody body = context.Rigidbody;
+            if (body.isKinematic) return;
             context.Duck.StabilizeUpright();
-            // Let the initial throw follow the aim before altitude control takes over.
-            if (Time.time < context.Duck.HoverResumeTime) return;
             Vector3 start = body.position + Vector3.up * .12f;
             int count = Physics.RaycastNonAlloc(start, Vector3.down, hits, 100f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
@@ -174,9 +204,24 @@ namespace Rubber.Gameplay.Ducks.Traits
             var water = Rubber.World.VillaPoolWater.FindAt(body.position);
             if (water) surface = Mathf.Max(surface, water.Height);
             float error = surface + Height - body.position.y;
-            var velocity = body.linearVelocity;
-            velocity.y = Mathf.Clamp(error * 5f, -.55f, 1f) - Physics.gravity.y * Time.fixedDeltaTime;
-            body.linearVelocity = velocity;
+            // Drag acts along the entire throw, including steep upward/downward shots.
+            // Blend into bounded thrust instead of replacing Y velocity on a single tick.
+            Vector3 velocity = body.linearVelocity;
+            Vector3 acceleration = -AirDrag * velocity;
+            float resume = context.Duck.HoverResumeTime;
+            float authority = resume <= 0f ? 1f :
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.15f, .25f, Time.time - resume));
+            if (velocity.y < 0f && authority < 1f)
+            {
+                float stoppingDistance = velocity.y * velocity.y / (2f * BrakingAcceleration);
+                float margin = -error - stoppingDistance;
+                authority = Mathf.Max(authority, Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(.2f, 1.7f, margin)));
+            }
+            float targetSpeed = Mathf.Clamp(error * 4f, -2.8f, 1.4f);
+            float vertical = Mathf.Clamp((targetSpeed - velocity.y) * 12f,
+                -MaxVerticalAcceleration, MaxVerticalAcceleration);
+            acceleration.y = Mathf.Lerp(acceleration.y, vertical - Physics.gravity.y, authority);
+            body.AddForce(acceleration, ForceMode.Acceleration);
             if (pool && pool.Registry && !context.Duck.IsReturned && Mathf.Abs(error) < .025f)
                 pool.Registry.TryRegister(context.Duck);
         }

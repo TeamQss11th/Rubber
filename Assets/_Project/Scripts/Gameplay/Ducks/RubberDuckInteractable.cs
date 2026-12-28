@@ -115,7 +115,10 @@ namespace Rubber.Gameplay.Ducks
             body.rotation = rotation;
             body.isKinematic = false;
             body.useGravity = true;
-            body.linearVelocity = launchVelocity;
+            // Check clearance before re-enabling this duck's colliders.
+            body.linearVelocity = IsHovering
+                ? Traits.HoverTrait.LimitDive(position, launchVelocity)
+                : launchVelocity;
             IsThrown = launchVelocity.sqrMagnitude > 0f;
             HoverResumeTime = IsThrown ? Time.time + .25f : 0f;
             body.angularVelocity = Vector3.zero;
