@@ -3,38 +3,22 @@
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-half3 VillaReflectionTint()
-{
-    Light sun = GetMainLight();
-#if defined(_LIGHT_LAYERS)
-    if (!IsMatchingLightLayer(sun.layerMask, GetMeshRenderingLayer()))
-        return 1.0h;
-#endif
-
-    // URP's main light includes color temperature and intensity. Use only its tint here.
-    half peak = max(sun.color.r, max(sun.color.g, sun.color.b));
-    half weight = 0.7h * smoothstep(0.0h, 0.05h, peak * sun.distanceAttenuation);
-    return lerp(1.0h, sun.color / max(0.0001h, peak), weight);
-}
+#include "Assets/_Project/Lighting/Apricot/IslandHighlights.hlsl"
 
 half3 VillaGlobalIllumination(BRDFData brdfData, BRDFData coatData, half coatMask,
     half3 bakedGI, half occlusion, float3 positionWS, half3 normalWS, half3 viewWS, float2 screenUV)
 {
     half3 reflectionDir = reflect(-viewWS, normalWS);
-    half fresnel = Pow4(1.0h - saturate(dot(normalWS, viewWS)));
-    half3 tint = 1.0h;
-#if !defined(_ENVIRONMENTREFLECTIONS_OFF)
-    tint = VillaReflectionTint();
-#endif
+    half fresnel = IslandSkyFresnel(brdfData, saturate(dot(normalWS, viewWS)), reflectionDir.y);
     half3 reflection = GlossyEnvironmentReflection(reflectionDir, positionWS,
-        brdfData.perceptualRoughness, 1.0h, screenUV) * tint;
+        brdfData.perceptualRoughness, 1.0h, screenUV);
     half3 color = EnvironmentBRDF(brdfData, bakedGI, reflection, fresnel);
     if (IsOnlyAOLightingFeatureEnabled())
         color = 1.0h;
 
 #if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
     half3 coatReflection = GlossyEnvironmentReflection(reflectionDir, positionWS,
-        coatData.perceptualRoughness, 1.0h, screenUV) * tint;
+        coatData.perceptualRoughness, 1.0h, screenUV);
     half3 coatColor = EnvironmentBRDFClearCoat(coatData, coatMask, coatReflection, fresnel);
     half coatFresnel = kDielectricSpec.x + kDielectricSpec.a * fresnel;
     color = color * (1.0h - coatFresnel * coatMask) + coatColor;
@@ -50,7 +34,7 @@ half3 VillaGlobalIllumination(BRDFData brdfData, half3 bakedGI, half occlusion,
         positionWS, normalWS, viewWS, float2(0.0, 0.0));
 }
 
-// Matches URP Lit's forward lighting and routes its environment specular through the villa tint.
+// Keep URP's probe, lightmap and additional-light paths intact.
 half4 VillaFragmentPBR(InputData inputData, SurfaceData surfaceData)
 {
 #if defined(_SPECULARHIGHLIGHTS_OFF)
@@ -59,6 +43,7 @@ half4 VillaFragmentPBR(InputData inputData, SurfaceData surfaceData)
     const bool specularHighlightsOff = false;
 #endif
 
+    surfaceData.smoothness = IslandFilteredSmoothness(surfaceData.smoothness, inputData.normalWS);
     BRDFData brdfData;
     InitializeBRDFData(surfaceData, brdfData);
 #if defined(DEBUG_DISPLAY)
@@ -82,8 +67,16 @@ half4 VillaFragmentPBR(InputData inputData, SurfaceData surfaceData)
 #if defined(_LIGHT_LAYERS)
     if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
 #endif
+    {
         lighting.mainLightColor = LightingPhysicallyBased(brdfData, coatData, mainLight,
             inputData.normalWS, inputData.viewDirectionWS, surfaceData.clearCoatMask, specularHighlightsOff);
+        if (!specularHighlightsOff)
+        {
+            half3 key = mainLight.color * (mainLight.shadowAttenuation * mainLight.distanceAttenuation);
+            lighting.mainLightColor += key * IslandSunSheen(brdfData, inputData.normalWS,
+                inputData.viewDirectionWS, mainLight.direction);
+        }
+    }
 
 #if defined(_ADDITIONAL_LIGHTS)
     uint pixelLightCount = GetAdditionalLightsCount();

@@ -4,6 +4,7 @@ Shader "Finduck/Meadow Edges"
     {
         _BaseMap("Grass", 2D) = "white" {}
         _BaseColor("Grass tint", Color) = (1,1,1,1)
+        [Toggle(_GRASS_GROUND)] _GrassGround("Use grass across planted ground", Float) = 0
         _Sand("Sand", 2D) = "white" {}
         [Toggle(_WALK_EDGES)] _WalkEdges("Blend island paths", Float) = 0
         [NoScaleOffset] _WalkMask("Path, meadow, paving", 2D) = "black" {}
@@ -24,6 +25,7 @@ Shader "Finduck/Meadow Edges"
             #pragma fragment Frag
             #pragma shader_feature_local_fragment _SHORE_BLEND
             #pragma shader_feature_local_fragment _WALK_EDGES
+            #pragma shader_feature_local_fragment _GRASS_GROUND
             #pragma multi_compile_fog
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
@@ -76,7 +78,10 @@ Shader "Finduck/Meadow Edges"
                 lighting.shadowMask=half4(1,1,1,1);
                 SurfaceData surface=(SurfaceData)0;
                 surface.albedo=grass*saturate(1-w.r-w.g-w.b)+edge;
-                #if defined(_SHORE_BLEND)
+                // IslandLawn plants on the entire meadow submesh, including its margins.
+                #if defined(_GRASS_GROUND)
+                    surface.albedo=grass;
+                #elif defined(_SHORE_BLEND)
                     half rockWeight;
                     half3 mixed=ShoreMix(input.world,grass,sand,half3(.47,.373,.27),lighting.normalWS.y,rockWeight);
                     surface.albedo=lerp(mixed,sand*_WalkTint.rgb,w.b);

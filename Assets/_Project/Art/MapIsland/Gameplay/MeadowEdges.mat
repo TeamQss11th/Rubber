@@ -25,6 +25,7 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
+  - _GRASS_GROUND
   - _WALK_EDGES
   - _SHORE_BLEND
   m_InvalidKeywords: []
@@ -113,6 +114,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _GrassGround: 1
     - _WalkEdges: 1
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0

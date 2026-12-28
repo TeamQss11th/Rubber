@@ -60,6 +60,7 @@ Shader "Rubber/Apricot Lit"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            #include "IslandHighlights.hlsl"
             float _IslandNight;
 
             // Use the same UVs across separate floor and wall meshes.
@@ -179,6 +180,7 @@ Shader "Rubber/Apricot Lit"
                 #if defined(_FINISH_STEEL)
                     s.smoothness = lerp(s.smoothness, min(s.smoothness,.70h), _IslandNight);
                 #endif
+                s.smoothness = IslandFilteredSmoothness(s.smoothness, n);
                 BRDFData brdf;
                 InitializeBRDFData(s, brdf);
                 half3 direct = brdf.diffuse * key * wrap * lerp(half3(1,.76,.61), 1.0h, smoothstep(-.2h,.52h,nl));
@@ -196,13 +198,17 @@ Shader "Rubber/Apricot Lit"
                     }
                 #endif
                 half3 indirect = brdf.diffuse * fill;
-                half fresnel = Pow4(1 - nv);
+                half3 ray = reflect(-v, n);
+                #if defined(_FINISH_MARBLE)
+                    half fresnel = Pow4(1 - nv);
+                #else
+                    half fresnel = IslandSkyFresnel(brdf, nv, ray.y);
+                #endif
                 #if defined(_FINISH_CANVAS) || defined(_FINISH_PARASOL)
                     // Soft backlight through the canopy, grazing sheen along the folds.
                     direct += s.albedo * key * saturate(-nl) * .33h;
                     indirect += s.albedo * (.14h + .26h * fresnel);
                 #endif
-                half3 ray = reflect(-v, n);
                 half3 radiance = GlossyEnvironmentReflection(ray, d.positionWS, brdf.perceptualRoughness,
                                                             1.0h, d.normalizedScreenSpaceUV);
                 #if defined(_FINISH_LEAF)
@@ -216,10 +222,7 @@ Shader "Rubber/Apricot Lit"
                     half horizon = exp2(-64 * (elevation - .06h) * (elevation - .06h));
                     half3 skyLine = lerp(half3(.23,.17,.14), half3(.42,.65,.91), smoothstep(-.1h,.55h,elevation));
                     radiance = radiance * (.51h + .50h * abs(elevation)) + .35h * skyLine;
-                    radiance += horizon * half3(1.14,1.07,.935);
-                    // A wide, grazing sky highlight follows the bend of polished metal.
-                    half glint = saturate(1.0h - abs(elevation - .69h) * 4.5h);
-                    radiance += half3(.91,.98,1.0) * glint * glint * s.smoothness;
+                    radiance += horizon * half3(.31,.27,.22);
                     // Attenuate the painted daytime sky, leaving real lamps and moon highlights.
                     radiance *= lerp(half3(1,1,1),half3(.019,.032,.058),_IslandNight);
                     half3 tangent = SafeNormalize(i.tangentWS.xyz);
@@ -250,6 +253,9 @@ Shader "Rubber/Apricot Lit"
                                 * ao.directAmbientOcclusion * shadowWeight;
                 #endif
                 direct += specularKey * saturate(nl) * (brdf.specular * spec + coat * highlight);
+                #if !defined(_FINISH_MARBLE) && !defined(_FINISH_LEAF)
+                    direct += specularKey * IslandSunSheen(brdf, n, v, sun.direction);
+                #endif
                 indirect += radiance * (specTint + coat);
                 #if defined(_ADDITIONAL_LIGHTS)
                     // URP's clustered light loop reads the screen UV and world position from inputData.
