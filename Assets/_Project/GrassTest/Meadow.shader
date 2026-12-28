@@ -30,6 +30,7 @@ Shader "Rubber/Meadow"
         float _Wind, _Radius;
         CBUFFER_END
         float _IslandNight;
+        float3 _IslandMoon;
         float4 _KeyringOrigin, _KeyringDirection, _KeyringRadiance;
 
         float hash(float2 p)
@@ -45,7 +46,7 @@ Shader "Rubber/Meadow"
             return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),
                         lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);
         }
-        struct V { float4 clipPos:SV_POSITION; float3 world:TEXCOORD0; half3 color:COLOR; };
+        struct V { float4 clipPos:SV_POSITION; float3 world:TEXCOORD0; half4 color:COLOR; };
         V vert(float3 pos:POSITION,float3 uv:TEXCOORD0,float3 root:TEXCOORD1)
         {
             V o;
@@ -104,14 +105,21 @@ Shader "Rubber/Meadow"
                            lerp(_Tip.rgb,_DeepTip.rgb,hue),hue);
             half3 baseTint=_Root.rgb*lerp(half3(2.3,.88,.38),half3(.58,.72,.78),hue);
             half3 rootTint=lerp(_Root.rgb,baseTint,_Variation);
-            o.color=lerp(rootTint,lerp(_Tip.rgb,tip,_Variation),t*(.48+.44*t))*light*(1-.57*push);
-            if (_LodView.w>0) o.color=half3(saturate(lod*2),saturate(2-lod*2),0);
+            o.color.rgb=lerp(rootTint,lerp(_Tip.rgb,tip,_Variation),t*(.48+.44*t))*light*(1-.57*push);
+            o.color.a=t;
+            if (_LodView.w>0) o.color.rgb=half3(saturate(lod*2),saturate(2-lod*2),0);
             return o;
         }
         half4 frag(V i):SV_Target
         {
             Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
-            half3 fill=lerp(half3(.32,.38,.42),half3(.018,.038,.093),_IslandNight);
+            // IslandDayCycle sends the opposite of the solar direction, even before moonrise.
+            // Only the western descent loses skylight early. Keep dawn and previews unchanged.
+            half dusk=smoothstep(.58,.74,_IslandMoon.x)*(1-smoothstep(0,.68,-_IslandMoon.y));
+            half3 sky=lerp(half3(.32,.38,.42),half3(.135,.12,.165),dusk);
+            half3 fill=lerp(sky,half3(.018,.038,.093),_IslandNight);
+            // Neighbouring blades screen low sunlight more at the roots than at the tips.
+            half exposure=lerp(1,lerp(.32,.64,i.color.a),dusk*(1-_IslandNight));
             if (_KeyringRadiance.w > 0)
             {
                 float3 d = i.world - _KeyringOrigin.xyz;
@@ -120,7 +128,7 @@ Shader "Rubber/Meadow"
                 float fade = saturate(1 - r2 * _KeyringOrigin.w);
                 fill += _KeyringRadiance.rgb * (.46 * cone * fade * fade / (1 + r2));
             }
-            return half4(i.color*(fill+.72*sun.color*sun.shadowAttenuation),1);
+            return half4(i.color.rgb*(fill+.72*exposure*sun.color*sun.shadowAttenuation),1);
         }
         ENDHLSL
     }
