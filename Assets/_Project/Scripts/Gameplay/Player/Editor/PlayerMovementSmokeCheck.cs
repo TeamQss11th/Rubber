@@ -309,6 +309,19 @@ namespace Rubber.Gameplay.Player.Editor
                 Assert(body.linearVelocity.y < yVelocity, "No midair double jump");
                 Tick(50); Assert(motor.IsGrounded, "Fast jump lands");
                 Place(new Vector3(0,0.05f,-5));
+                float startY = body.position.y;
+                motor.Jump(); Tick(1);
+                float peak = 0f;
+                for (int i = 0; i < 40; i++)
+                {
+                    // Simulate repeated upward contact impulses during a single jump.
+                    if (i < 18) body.linearVelocity += Vector3.up * 2f;
+                    Tick(1);
+                    peak = Mathf.Max(peak, body.position.y - startY);
+                }
+                Assert(peak > 1.1f && peak < 1.3f && motor.IsGrounded,
+                    $"Single jump rejects repeated lift and lands (peak {peak:F3} m)");
+                Place(new Vector3(0,0.05f,-5));
                 body.position += Vector3.up;
                 Physics.SyncTransforms(); Tick(1);
                 Assert(!motor.IsGrounded, "Player has just left the ground");
