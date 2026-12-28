@@ -65,19 +65,10 @@ namespace Rubber.UI
                 label.text = korean ? caption.korean : caption.english;
             }
 
-            Highlight(koreanButton, korean);
-            Highlight(englishButton, !korean);
+            PoolSettingsStyle.Language(koreanButton, korean);
+            PoolSettingsStyle.Language(englishButton, !korean);
             if (koreanMark) koreanMark.enabled = korean;
             if (englishMark) englishMark.enabled = !korean;
-        }
-
-        static void Highlight(Button button, bool active)
-        {
-            var colors = button.colors;
-            colors.normalColor = active ? new Color32(255, 202, 62, 255) : new Color32(168, 188, 203, 255);
-            colors.selectedColor = Color.white;
-            colors.highlightedColor = new Color32(255, 239, 184, 255);
-            button.colors = colors;
         }
     }
 }

@@ -18,6 +18,8 @@ namespace Rubber.UI
         {
             guide = GetComponent<CanvasGroup>();
             var language = transform.root.GetComponentInChildren<PoolMenuLanguage>(true);
+            if (language && transform.Find("Keys/Flashlight") is Transform lightLabel)
+                language.AddCaption(lightLabel.GetComponent<TMPro.TMP_Text>(), "Duck keyring", "오리 키링");
             var drop = transform.Find("Keys/Drop duck");
             var key = transform.Find("Keys/G");
             if (!language || !drop || !key) return;

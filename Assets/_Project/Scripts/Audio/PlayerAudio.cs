@@ -75,6 +75,7 @@ public sealed class PlayerAudio : MonoBehaviour
     readonly System.Random weather = new();
     bool moving, wet, grounded, grottoFloor, stairs, stepped;
     internal bool IsWet => wet;
+    internal bool InCave { get; private set; }
     // Share the actual footfall phase with the view, even when audio is muted.
     internal float StepPhase { get; private set; }
     internal float WalkSpeed { get; private set; }
@@ -130,9 +131,9 @@ public sealed class PlayerAudio : MonoBehaviour
         }
         var pool = VillaPoolWater.FindAt(foot + Vector3.up * .1f);
         if (Time.time >= nextZone && motor.IsGrounded) SampleGround(foot);
-        bool cave = foot.y < -1.6f || grottoFloor;
-        bool pond = cave && Vector3.Distance(foot, Pond) < 11;
-        float level = pool ? pool.Height : pond ? Pond.y : cave ? -100 : -.65f;
+        InCave = foot.y < -1.6f || grottoFloor;
+        bool pond = InCave && Vector3.Distance(foot, Pond) < 11;
+        float level = pool ? pool.Height : pond ? Pond.y : InCave ? -100 : -.65f;
         float depth = level - foot.y;
         bool submerged = depth > (wet ? -.018f : .025f);
         if (submerged != wet)
@@ -229,7 +230,7 @@ public sealed class PlayerAudio : MonoBehaviour
         if (Time.time >= nextZone)
         {
             nextZone = Time.time + .22f;
-            Environment(foot, cave);
+            Environment(foot, InCave);
         }
     }
 

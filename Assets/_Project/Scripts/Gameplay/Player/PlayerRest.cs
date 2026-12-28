@@ -148,55 +148,79 @@ namespace Rubber.Gameplay.Player
             if (IsResting) Finish();
         }
 
-        // Seats use the local axes of the existing villa furniture. Hit position
-        // selects a place on long sofas and benches instead of snapping to center.
+        // Only the collider under the reticle can grant a seat. In GameplayScene
+        // BenchStraight and BenchCorner are serving counters, including the BBQ.
+        // Child props (tablets, towels, etc.) must not inherit a lounger pose.
         private static bool TrySeat(RaycastHit hit, out Vector3 eye, out Vector3 forward, out bool recline, out string surface)
         {
+            eye = forward = default;
             recline = false;
             surface = null;
-            for (var t = hit.collider.transform; t; t = t.parent)
-            {
-                var name = t.name;
-                if (name.Contains("_LOD")) continue;
-                float x = t.InverseTransformPoint(hit.point).x;
-                var seat = new Vector3(0, .4f, .04f);
-                forward = t.forward;
-                if (name.StartsWith("Lounger"))
-                {
-                    bool wide = name.StartsWith("LoungerC");
-                    recline = true;
-                    seat = wide ? new Vector3(Mathf.Clamp(x, -.73f, .73f), .79f, -.55f)
-                                : new Vector3(0, .61f, -.62f);
-                }
-                else if (name.StartsWith("CouchD"))
-                    seat.x = Mathf.Clamp(x, -.65f, .65f);
-                else if (name.StartsWith("Promenade Bench"))
-                    seat = new Vector3(Mathf.Clamp(x, -.65f, .65f), .46f, 0);
-                else if (name.StartsWith("BenchStraight"))
-                    seat.x = Mathf.Clamp(x, -.27f, .27f);
-                else if (name.StartsWith("leather couch corner") || name.StartsWith("BenchCorner"))
-                {
-                    seat.x = seat.z = .14f;
-                    forward += t.right;
-                }
-                else if (name == "CouchPoolStraight")
-                {
-                    seat.z = -.08f;
-                    forward = -t.forward;
-                }
-                else if (name == "Seat base" && t.parent && t.parent.name == "Teak garden seat")
-                    seat = new Vector3(Mathf.Clamp(x, -.43f, .43f), .52f, 0);
-                else if (name != "CouchC" && name != "LeatherSeat" && name != "LoungeChair" &&
-                         !name.StartsWith("GardenChair") && !name.StartsWith("DiningChair") &&
-                         !name.StartsWith("leather couch straight"))
-                    continue;
+            var collider = hit.collider;
+            var t = collider.transform;
+            var seat = new Vector3(0, .4f, .04f);
+            forward = t.forward;
 
-                surface = name;
-                eye = t.TransformPoint(seat) + Vector3.up * (recline ? .29f : .81f);
-                return true;
+            if (collider is BoxCollider)
+            {
+                float x = t.InverseTransformPoint(hit.point).x;
+                if (t.name.StartsWith("Promenade Bench ", System.StringComparison.Ordinal))
+                    seat = new Vector3(Mathf.Clamp(x, -.65f, .65f), .46f, 0);
+                else if (t.name == "Seat base" && t.parent && t.parent.name == "Teak garden seat")
+                    seat = new Vector3(Mathf.Clamp(x, -.43f, .43f), .52f, 0);
+                else
+                    return false;
             }
-            eye = forward = default;
-            return false;
+            else if (collider is MeshCollider mesh && mesh.sharedMesh)
+            {
+                // The villa assets share collision meshes across numbered copies
+                // and render LODs. Static batching only changes the render mesh.
+                switch (mesh.sharedMesh.name)
+                {
+                    case "LoungeBedA":
+                        recline = true;
+                        seat = new Vector3(Mathf.Clamp(t.InverseTransformPoint(hit.point).x, -.73f, .73f), .79f, -.55f);
+                        break;
+                    case "lounger":
+                    case "LoungerB_LOD1":
+                        recline = true;
+                        seat = new Vector3(0, .61f, -.62f);
+                        break;
+                    case "CouchD_LOD3":
+                        // Only this sofa has its colliders on LOD children.
+                        if (!t.parent || !t.parent.name.StartsWith("CouchD", System.StringComparison.Ordinal))
+                            return false;
+                        t = t.parent;
+                        forward = t.forward;
+                        seat.x = Mathf.Clamp(t.InverseTransformPoint(hit.point).x, -.65f, .65f);
+                        break;
+                    case "leather couch corner":
+                        seat.x = seat.z = .14f;
+                        forward += t.right;
+                        break;
+                    case "couch pool straight":
+                        // The indoor modular set reuses this mesh with a different layout.
+                        if (t.name != "CouchPoolStraight") return false;
+                        seat.z = -.08f;
+                        forward = -t.forward;
+                        break;
+                    case "Sofa_LOD2":
+                    case "leather seat":
+                    case "LoungeChair":
+                    case "garden chair":
+                    case "dining chair":
+                    case "DiningChairB_LOD1":
+                    case "leather couch straight":
+                        break;
+                    default:
+                        return false;
+                }
+            }
+            else return false;
+
+            surface = t.name;
+            eye = t.TransformPoint(seat) + Vector3.up * (recline ? .29f : .81f);
+            return true;
         }
     }
 }

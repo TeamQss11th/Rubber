@@ -70,6 +70,11 @@ namespace Rubber.Gameplay.Ducks
         {
             if (!isActiveAndEnabled || !holdAnchor || !duck || !duck.Data || HandsFull)
                 return false;
+            if (TryGetComponent(out Player.DuckKeyring keyring) && keyring.IsOut)
+            {
+                keyring.NotifyBlocked();
+                return false;
+            }
 
             RubberDuckData data = duck.Data;
             holdAnchor.localPosition = heldLocalPosition + data.HeldPositionOffset;

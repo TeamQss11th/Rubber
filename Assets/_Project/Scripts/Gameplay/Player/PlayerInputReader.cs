@@ -18,6 +18,7 @@ namespace Rubber.Gameplay.Player
         private InputAction move, look, jump, interact, drop, releaseCursor, captureCursor;
         private bool captured;
         private PlayerFlashlight flashlight;
+        internal DuckKeyring Keyring { get; private set; }
         private InputAction toggleFlashlight, rest;
         internal PlayerRest Rest { get; set; }
         internal InputAction RestAction => rest;
@@ -53,6 +54,11 @@ namespace Rubber.Gameplay.Player
             releaseCursor = playerMap.FindAction("ReleaseCursor", true);
             captureCursor = playerMap.FindAction("CaptureCursor", true);
             toggleFlashlight = playerMap.FindAction("Flashlight", false);
+            if (toggleFlashlight != null && gameObject.scene.name == "GameplayScene")
+            {
+                Keyring = GetComponent<DuckKeyring>();
+                if (!Keyring) Keyring = gameObject.AddComponent<DuckKeyring>();
+            }
             rest = playerMap.FindAction("Rest", false);
         }
 
@@ -96,8 +102,11 @@ namespace Rubber.Gameplay.Player
             // Refresh held input when focus/cursor capture returns.
             movement.Move(move.ReadValue<Vector2>());
             playerCamera.Look(mouseDelta);
-            if (toggleFlashlight != null && toggleFlashlight.WasPressedThisFrame() && flashlight)
-                flashlight.Toggle();
+            if (toggleFlashlight != null && toggleFlashlight.WasPressedThisFrame())
+            {
+                if (Keyring) Keyring.Toggle();
+                else if (flashlight) flashlight.Toggle();
+            }
             if (interact.WasPressedThisFrame())
                 TryInteract();
             if (duckCarrier)

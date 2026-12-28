@@ -357,3 +357,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: e8bbad22e20c40a18f9d708b3b08bc54, type: 3}
   - {fileID: 8300000, guid: b3829c9003a0409ca935d68d7b009950, type: 3}
   - {fileID: 8300000, guid: b5c56ac903224e0d928a93dae2e60d5c, type: 3}
+  - {fileID: 8300000, guid: 09d3424a6137903438520bfd3ea73b8e, type: 3}
+  - {fileID: 8300000, guid: 585cad9ae9b4e9e4ea6be4c383bf78b3, type: 3}
+  music: {fileID: 8712407859949043563, guid: 3654f9643d4e12548a42fc10b50cbc9d, type: 2}
+  daylight: {fileID: 8300000, guid: ed932a601cb1513498c6fe501c7dd6bb, type: 3}
+  dusk: {fileID: 8300000, guid: 69ce7bca3e714e9439197c338bef999f, type: 3}

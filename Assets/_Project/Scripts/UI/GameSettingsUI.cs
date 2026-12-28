@@ -66,6 +66,7 @@ public class GameSettingsUI : MonoBehaviour
         BuildResolutionOptions();
         ConnectEvents();
         settingsPanel.SetActive(false);
+        Rubber.UI.PoolSettingsStyle.Apply(settingsPanel.transform);
         if (quitConfirmPanel) quitConfirmPanel.SetActive(false);
         controlKeyBackground.SetActive(false);
         uiBackground.SetActive(false);
