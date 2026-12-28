@@ -19,7 +19,7 @@ public sealed class Sfx : MonoBehaviour
     {
         public AudioSource source;
         public Transform owner;
-        public float target, expires;
+        public float gain, target, expires;
         public bool paused, ambient;
         public string id;
     }
@@ -30,6 +30,9 @@ public sealed class Sfx : MonoBehaviour
     readonly System.Random random = new();
     FinduckSfxBank bank;
     Transform listener;
+    IslandMusic music;
+    float pauseFade = 1f;
+    float worldVolume = 1f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Install()
@@ -63,8 +66,17 @@ public sealed class Sfx : MonoBehaviour
             if (control is Button || control is Slider || control is TMPro.TMP_Dropdown)
                 control.gameObject.AddComponent<ControlAudio>();
         if (scene.name != "GameplayScene") return;
+        PlayerAudio listenerAudio = null;
         foreach (var player in FindObjectsByType<PlayerMovement>())
-            player.gameObject.AddComponent<PlayerAudio>();
+        {
+            var audio = player.gameObject.AddComponent<PlayerAudio>();
+            if (!listenerAudio || (instance.listener && instance.listener.IsChildOf(player.transform)))
+                listenerAudio = audio;
+        }
+        if (bank.music && bank.daylight && bank.dusk)
+            instance.music = new IslandMusic(instance.gameObject, bank, listenerAudio);
+        else
+            Debug.LogError("Missing island music or BGM mixer group in FinduckSfxBank.", bank);
         foreach (var duck in FindObjectsByType<RubberDuckInteractable>())
             duck.gameObject.AddComponent<DuckAudio>();
     }
@@ -90,6 +102,7 @@ public sealed class Sfx : MonoBehaviour
         }
         voice.source.minDistance = minDistance;
         voice.source.ignoreListenerPause = ui;
+        voice.source.volume = ui ? gain : gain * instance.worldVolume;
         voice.source.PlayDelayed(delay);
     }
 
@@ -171,27 +184,38 @@ public sealed class Sfx : MonoBehaviour
         source.maxDistance = 25;
         source.dopplerLevel = 0;
         source.pitch = 1;
-        source.volume = gain;
+        voice.gain = gain;
+        source.volume = 0f;
         source.priority = priority;
         return voice;
     }
 
     void LateUpdate()
     {
+        bool paused = Time.timeScale == 0;
+        float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
+        pauseFade = Mathf.MoveTowards(pauseFade, paused ? 0f : 1f, dt / (paused ? 1.2f : 2f));
+        worldVolume = Mathf.SmoothStep(0f, 1f, pauseFade);
+        music?.Tick(dt, worldVolume);
+
         foreach (var v in voices)
         {
             if (v.id == null) continue;
             var source = v.source;
             if (!source.isPlaying && !v.paused) { Release(v); continue; }
-            bool pause = Time.timeScale == 0 && !source.ignoreListenerPause;
-            if (pause && !v.paused) source.Pause();
-            if (!pause && v.paused) source.UnPause();
-            v.paused = pause;
-            if (!source.loop || pause) continue;
-            if (v.owner && source.spatialBlend > 0) source.transform.position = v.owner.position;
-            float target = !v.owner || Time.time > v.expires ? 0 : v.target;
-            source.volume = Mathf.MoveTowards(source.volume, target, Time.deltaTime * (v.ambient ? .32f : 7f));
-            if (source.volume == 0 && target == 0) Release(v);
+            if (source.ignoreListenerPause) continue;
+            if (source.loop && !paused)
+            {
+                if (v.owner && source.spatialBlend > 0) source.transform.position = v.owner.position;
+                float target = !v.owner || Time.time > v.expires ? 0 : v.target;
+                v.gain = Mathf.MoveTowards(v.gain, target, Time.deltaTime * (v.ambient ? .32f : 7f));
+                if (v.gain == 0 && target == 0) { Release(v); continue; }
+            }
+            source.volume = v.gain * worldVolume;
+            bool silent = worldVolume == 0f;
+            if (silent && !v.paused) source.Pause();
+            if (!silent && v.paused) source.UnPause();
+            v.paused = silent;
         }
     }
 }
