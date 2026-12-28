@@ -1,8 +1,12 @@
-# Main menu villa backdrop
+# FinDuck main menu
 
-Open `Assets/_Project/Scenes/Main/MainMenu.unity` and press Play. The existing loading panel covers startup until the villa has loaded, rendered and completed its background reveal. Returning from gameplay keeps the same transition overlay visible until this readiness check passes. The editor scene itself does not contain a duplicate copy of the villa.
+Open `Assets/_Project/Scenes/Main/MainMenu.unity` and press Play. This is the first enabled build scene. It renders the pool directly in the menu canvas. Start uses `MainMenuTransition` and the existing loading panel to enter `GameplayScene`. The pause and completion menus return through `VillaGameFlow.ReturnToMenu`.
 
-## Presentation
+The illustration layers are in `Assets/_Project/Art/Textures/PoolMenu/`. Adjust **Speed** on **Main Menu Canvas / Pool / Water** to change the pace of the waves, duck, palm and clouds together. `PoolMenuBar` controls the underline and focus. The existing `GameSettingsUI` handles Settings and Quit.
+
+## Previous villa backdrop
+
+The remaining notes and the villa screenshots document the earlier camera-based menu preserved in `MainMenu-TEmp.unity`.
 
 - Camera targets (-1.5, 1.5, 9), with radius 20 m, height 12 m and vertical FOV 48 degrees. A smooth 26-degree return arc takes 100 seconds per cycle. A restricted arc frames the two buildings and pools without circling into unfinished sides of the map. Existing terrain behind the buildings remains visible.
 - The background alone receives two horizontal/vertical Gaussian blur iterations, with a cool white translucent frost layer, slightly whiter edges and subtle stationary grain. The old dark vignette is removed. Menu art and buttons render in a separate overlay and stay sharp.

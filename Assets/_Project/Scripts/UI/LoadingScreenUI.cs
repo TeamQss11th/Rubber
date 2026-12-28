@@ -52,64 +52,124 @@ public class LoadingScreenUI : MonoBehaviour
             minimumLoadingTime, tipInterval, tips));
     }
 
+    private RenderTexture snapshot;
+    private Material focus;
+    private TMP_Text percent;
+
     private IEnumerator LoadScene(GameObject transitionRoot, string sceneName, float fadeDuration,
         float minimumLoadingTime, float tipInterval, LoadingTips tips)
     {
         loadingContent.SetActive(false);
-        fadeImage.raycastTarget = true;
-        yield return Fade(0f, 1f, fadeDuration);
-
-        loadingBar.minValue = 0f;
-        loadingBar.maxValue = 1f;
-        loadingBar.wholeNumbers = false;
-        loadingBar.interactable = false;
-        loadingBar.SetValueWithoutNotify(0f);
-        int tipIndex = tips != null && tips.Count > 0 ? Random.Range(0, tips.Count) : -1;
-        tipText.text = tips != null ? tips.GetTip(tipIndex) : string.Empty;
-        loadingContent.SetActive(true);
+        fadeImage.enabled = false;
+        var view = new GameObject("Focus", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+        view.rectTransform.SetParent(transitionRoot.transform, false);
+        view.rectTransform.anchorMin = Vector2.zero;
+        view.rectTransform.anchorMax = Vector2.one;
+        view.rectTransform.offsetMin = view.rectTransform.offsetMax = Vector2.zero;
+        focus = new Material(Resources.Load<Shader>("FocusLoading"));
+        view.material = focus;
+        percent = Instantiate(tipText, view.transform, false);
+        percent.gameObject.SetActive(true);
+        percent.rectTransform.anchorMin = percent.rectTransform.anchorMax = percent.rectTransform.pivot = Vector2.one * .5f;
+        percent.rectTransform.sizeDelta = new Vector2(260, 100);
+        percent.rectTransform.anchoredPosition = Vector2.zero;
+        percent.alignment = TextAlignmentOptions.Center;
+        percent.enableAutoSizing = false;
+        percent.fontSize = 46;
+        percent.color = new Color32(255, 247, 222, 255);
+        percent.raycastTarget = false;
+        percent.text = "0%";
+        SetFocus(0);
+        Capture(view);
+        float duration = Mathf.Clamp(fadeDuration, .25f, .55f);
+        float reveal = Mathf.Min(duration, .32f);
+        for (float elapsed = 0; elapsed < reveal; elapsed += Mathf.Min(Time.unscaledDeltaTime, .08f))
+        {
+            SetFocus(Mathf.SmoothStep(0, 1, elapsed / reveal));
+            yield return null;
+        }
+        // Present the fully visible overlay before scene preparation can stall the main thread.
+        SetFocus(1);
         yield return null;
 
         var menuBackground = FindAnyObjectByType<Rubber.UI.VillaMenuBackground>();
-        if (menuBackground != null) yield return menuBackground.PrepareForGame();
-        AsyncOperation loading = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(sceneName);
+        if (menuBackground) yield return menuBackground.PrepareForGame();
+
+        var loading = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(sceneName);
         loading.allowSceneActivation = false;
-        float elapsed = 0f;
-        float tipElapsed = 0f;
-        while (loading.progress < 0.9f || elapsed < minimumLoadingTime)
+        // Unity can report the entire loading phase in one frame. Limit the
+        // visual step even after a stall, without getting ahead of the loader.
+        float shown = 0;
+        while (shown < 95f)
         {
-            elapsed += Time.unscaledDeltaTime;
-            tipElapsed += Time.unscaledDeltaTime;
-            loadingBar.SetValueWithoutNotify(Mathf.Clamp01(loading.progress / 0.9f));
-
-            if (tips != null && tips.Count > 1 && tipElapsed >= Mathf.Max(0.1f, tipInterval))
-            {
-                tipIndex = (tipIndex + Random.Range(1, tips.Count)) % tips.Count;
-                tipText.text = tips.GetTip(tipIndex);
-                Sfx.UI("ui_tip", .25f);
-                tipElapsed = 0f;
-            }
+            float target = 95f * Mathf.Clamp01(loading.progress / .9f);
+            shown = Mathf.MoveTowards(shown, target, Mathf.Min(5f, 180f * Time.unscaledDeltaTime));
+            SetProgress(shown);
             yield return null;
         }
-
-        loadingBar.SetValueWithoutNotify(sceneName == "MainMenu" ? .9f : 1f);
-        yield return null;
         loading.allowSceneActivation = true;
-        while (!loading.isDone)
-            yield return null;
-
+        while (!loading.isDone) yield return null;
         yield return null;
-        var destinationBackground=FindAnyObjectByType<Rubber.UI.VillaMenuBackground>();
-        while(destinationBackground && !destinationBackground.Ready)
+        var destination = FindAnyObjectByType<Rubber.UI.VillaMenuBackground>();
+        while (destination && !destination.Ready) yield return null;
+        Capture(view);
+        while (shown < 100f)
         {
-            loadingBar.SetValueWithoutNotify(.9f + .1f * destinationBackground.LoadProgress);
+            shown = Mathf.MoveTowards(shown, 100f, Mathf.Min(1f, 45f * Time.unscaledDeltaTime));
+            SetProgress(shown);
             yield return null;
         }
-        loadingBar.SetValueWithoutNotify(1);
-        loadingContent.SetActive(false);
-        yield return Fade(1f, 0f, fadeDuration);
+        for (float left = duration; left > 0; left -= Mathf.Min(Time.unscaledDeltaTime, .08f))
+        {
+            SetFocus(Mathf.SmoothStep(0, 1, left / duration));
+            yield return null;
+        }
         Sfx.UI("ui_ready");
         IsLoading = false;
         Destroy(transitionRoot);
+    }
+
+    // Render only the scene camera, without baking menu buttons or the HUD into the blur.
+    private void Capture(RawImage view)
+    {
+        var cam = Camera.main;
+        if (!cam) return;
+        if (!snapshot)
+        {
+            snapshot = RenderTexture.GetTemporary(Mathf.Max(1, Screen.width / 2), Mathf.Max(1, Screen.height / 2), 24);
+            snapshot.wrapMode = TextureWrapMode.Clamp;
+            view.texture = snapshot;
+        }
+        var target = cam.targetTexture;
+        var active = RenderTexture.active;
+        try
+        {
+            cam.targetTexture = snapshot;
+            cam.Render();
+        }
+        finally
+        {
+            cam.targetTexture = target;
+            RenderTexture.active = active;
+        }
+    }
+
+    private void SetProgress(float value)
+    {
+        focus.SetFloat("_Progress", value / 100f);
+        percent.SetText("{0}%", Mathf.FloorToInt(value));
+    }
+
+    private void SetFocus(float amount)
+    {
+        focus.SetFloat("_Amount", amount);
+        percent.alpha = Mathf.SmoothStep(0, 1, (amount - .42f) / .58f);
+    }
+
+    private void OnDestroy()
+    {
+        if (snapshot) RenderTexture.ReleaseTemporary(snapshot);
+        if (focus) Destroy(focus);
     }
 
     private IEnumerator Fade(float from, float to, float duration)

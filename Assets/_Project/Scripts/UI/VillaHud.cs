@@ -1,0 +1,177 @@
+using Rubber.Core;
+using Rubber.World;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Rubber.UI
+{
+    public sealed class VillaHud : MonoBehaviour
+    {
+        [SerializeField] VillaGameFlow flow;
+        [SerializeField] TMP_FontAsset latin, hangul;
+        [SerializeField] TMP_Text objective, controls;
+        [SerializeField] Image duck;
+        [SerializeField] IslandDayCycle dayCycle;
+        [SerializeField] Texture2D clockArt, duckArt, slash;
+        [SerializeField] Texture2D[] digits;
+        [SerializeField] Image pauseCard;
+        [SerializeField] TMP_Text pauseTitle;
+        [SerializeField] Button[] actions;
+
+        static readonly Color Ivory = new Color32(255, 248, 226, 255);
+        static readonly Color Gold = new Color32(255, 202, 62, 255);
+        TMP_Text pauseHint;
+        RectTransform dial;
+        readonly RawImage[] numbers = new RawImage[4];
+        int lastCount = -1, lastTotal = -1;
+        bool korean, wasPaused;
+
+        void Awake()
+        {
+            korean = PlayerPrefs.GetString("Settings.MenuLanguage", "en") == "ko";
+            var count = (RectTransform)flow.counter.transform.parent;
+            Place(count, Vector2.zero, 228, 67, 372, 66);
+            duck.enabled = false;
+            Art(count, "Duck", duckArt, 32, 33, 64, 64);
+            Art(count, "Slash", slash, 144, 32, 14, 32).color = new Color(1, 1, 1, .72f);
+            for (int i = 0; i < numbers.Length; i++)
+            {
+                bool current = i < 2;
+                float x = current ? 89 + 27 * i : 169 + 21 * (i - 2);
+                numbers[i] = Art(count, "Digit " + i, digits[0], x, current ? 34 : 30,
+                    current ? 25 : 19, current ? 35 : 27);
+            }
+
+            // The top edge of the screen clips the upper half of the rotating disc.
+            var clock = Art(transform, "Day and night", clockArt, 0, 0, 212, 212);
+            clock.color = new Color(1, 1, 1, .65f);
+            dial = clock.rectTransform;
+            dial.anchorMin = dial.anchorMax = new Vector2(.5f, 1);
+
+            Format(flow.counter, 32, latin);
+            Place(flow.counter.rectTransform, Vector2.zero, 149, 33, 152, 62);
+            pauseHint = Instantiate(flow.counter, transform);
+            flow.counter.enabled = false;
+            pauseHint.name = "Pause shortcut";
+            Format(pauseHint, 24, korean ? hangul : latin);
+            pauseHint.alignment = TextAlignmentOptions.Right;
+            pauseHint.text = "<color=#FFCA3E>ESC</color>   " + (korean ? "일시정지" : "Pause");
+            Place(pauseHint.rectTransform, Vector2.right, -174, 67, 240, 56);
+
+            var face = korean ? hangul : latin;
+            Format(objective, 26, face);
+            objective.rectTransform.anchoredPosition = new Vector2(0, -146);
+            controls.gameObject.SetActive(false);
+            objective.text = korean ? "오리를 찾아 두 수영장 중 한 곳으로 데려오세요." :
+                "Find the ducks and bring them back to either pool.";
+            StylePause(face);
+        }
+
+        void LateUpdate()
+        {
+            bool playing = flow.CurrentPhase == VillaGameFlow.Phase.Playing && !LoadingScreenUI.IsLoading;
+            var count = flow.counter.transform.parent.gameObject;
+            if (count.activeSelf != playing)
+            {
+                count.SetActive(playing);
+                pauseHint.gameObject.SetActive(playing);
+                dial.gameObject.SetActive(playing);
+            }
+            bool paused = flow.pausePanel.activeInHierarchy;
+            if (paused && !wasPaused) actions[0].Select();
+            wasPaused = paused;
+            bool hints = playing && flow.ElapsedSeconds < 10;
+            if (objective.gameObject.activeSelf != hints)
+            {
+                objective.gameObject.SetActive(hints);
+            }
+            if (!playing) return;
+            if (hints) objective.alpha = Mathf.Clamp01(10 - flow.ElapsedSeconds);
+            dial.localRotation = Quaternion.Euler(0, 0, -15f * dayCycle.hour);
+            int found = flow.registry.ReturnedCount, total = flow.registry.TotalDuckCount;
+            if (found == lastCount && total == lastTotal) return;
+            lastCount = found;
+            lastTotal = total;
+            numbers[0].texture = digits[found / 10 % 10];
+            numbers[1].texture = digits[found % 10];
+            numbers[2].texture = digits[total / 10 % 10];
+            numbers[3].texture = digits[total % 10];
+        }
+
+        static RawImage Art(Transform parent, string name, Texture2D art, float x, float y, float w, float h)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            image.gameObject.layer = parent.gameObject.layer;
+            image.rectTransform.SetParent(parent, false);
+            Place(image.rectTransform, Vector2.zero, x, y, w, h);
+            image.texture = art;
+            image.raycastTarget = false;
+            Contrast(image);
+            return image;
+        }
+
+        void StylePause(TMP_FontAsset face)
+        {
+            flow.pausePanel.GetComponent<Image>().color = new Color32(6, 18, 35, 184);
+            pauseCard.enabled = false;
+            Format(pauseTitle, 51, face);
+            pauseTitle.text = korean ? "일시정지" : "Paused";
+            string[] labels = korean ? new[] { "계속하기", "설정", "다시 시작", "메인 메뉴" } :
+                new[] { "Resume", "Settings", "Restart", "Main menu" };
+            for (int i = 0; i < actions.Length; i++)
+            {
+                var b = actions[i];
+                b.GetComponent<Image>().color = Color.clear;
+                var label = b.GetComponentInChildren<TMP_Text>(true);
+                Format(label, 30, face);
+                label.color = Color.white;
+                label.text = labels[i];
+                b.targetGraphic = label;
+                b.transition = Selectable.Transition.ColorTint;
+                var colors = ColorBlock.defaultColorBlock;
+                colors.normalColor = Ivory;
+                colors.highlightedColor = new Color32(255, 227, 149, 255);
+                colors.selectedColor = Gold;
+                colors.pressedColor = new Color32(234, 165, 48, 255);
+                b.colors = colors;
+                b.navigation = new Navigation {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = actions[(i + actions.Length - 1) % actions.Length],
+                    selectOnDown = actions[(i + 1) % actions.Length]
+                };
+            }
+        }
+
+        static void Place(RectTransform rect, Vector2 anchor, float x, float y, float w, float h)
+        {
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = Vector2.one * .5f;
+            rect.sizeDelta = new Vector2(w, h);
+            rect.anchoredPosition = new Vector2(x, y);
+        }
+
+        static void Contrast(Graphic graphic)
+        {
+            if (!graphic.TryGetComponent<Shadow>(out var shadow))
+                shadow = graphic.gameObject.AddComponent<Shadow>();
+            shadow.effectDistance = new Vector2(1, -2);
+            shadow.effectColor = new Color32(4, 16, 28, 175);
+        }
+
+        static void Format(TMP_Text label, float size, TMP_FontAsset face)
+        {
+            label.font = face;
+            label.fontSharedMaterial = face.material;
+            label.enableAutoSizing = false;
+            label.fontSize = size;
+            label.fontStyle = FontStyles.Normal;
+            label.color = Ivory;
+            label.alignment = TextAlignmentOptions.Center;
+            label.raycastTarget = false;
+            label.richText = true;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            Contrast(label);
+        }
+    }
+}

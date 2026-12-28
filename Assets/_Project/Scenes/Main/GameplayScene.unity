@@ -21912,7 +21912,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 71869048}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a4d9d18ef3574f848e6c102a6273a903, type: 3}
   m_Name: 
@@ -274235,7 +274235,7 @@ MonoBehaviour:
   completePanel: {fileID: 1801335769}
   counter: {fileID: 538952747}
   completionText: {fileID: 1737783031}
-  settings: {fileID: 71869050}
+  settings: {fileID: 325887094, guid: 8d99e0de7f6e422894a8be21eccdd069, type: 3}
   loadingPanel: {fileID: 1691751263}
   tips: {fileID: 11400000, guid: 931058c01b9077d4b9cfb9e26f2acfa4, type: 2}
 --- !u!4 &673493719
@@ -781986,6 +781986,7 @@ GameObject:
   - component: {fileID: 1942043742}
   - component: {fileID: 1942043741}
   - component: {fileID: 1942043740}
+  - component: {fileID: 1942043743}
   m_Layer: 5
   m_Name: Game HUD
   m_TagString: Untagged
@@ -781993,6 +781994,46 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1942043743
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1942043738}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a61bb9e7c1384ecc9e879a489a305b79, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Rubber.UI.VillaHud
+  flow: {fileID: 673493718}
+  latin: {fileID: 11400000, guid: 78b15c5a48fada643956e84bd8c7c506, type: 2}
+  hangul: {fileID: 11400000, guid: 3ebc9dc0b2405c144aa10b6035fa63d0, type: 2}
+  objective: {fileID: 1090187504}
+  controls: {fileID: 370549833}
+  duck: {fileID: 1274223874}
+  dayCycle: {fileID: 952383397}
+  clockArt: {fileID: 2800000, guid: c1c482e16c3e49f986e7756ec6e37b4b, type: 3}
+  duckArt: {fileID: 2800000, guid: d8f3f755cb5a474da132380de25a8557, type: 3}
+  slash: {fileID: 2800000, guid: 84e870dac7c14e87be4f87c3c6a13700, type: 3}
+  digits:
+  - {fileID: 2800000, guid: 4c38a70233564393a22c24c640b92118, type: 3}
+  - {fileID: 2800000, guid: f58fd66a43654d83a9df620cc1abeb9e, type: 3}
+  - {fileID: 2800000, guid: 1bdbd3bc35d245e48f9a0a03eaa34713, type: 3}
+  - {fileID: 2800000, guid: ec92598b4e9740ba87f84629fbd391a8, type: 3}
+  - {fileID: 2800000, guid: 280f8c0de85e43e29153064365d26706, type: 3}
+  - {fileID: 2800000, guid: 0e78dd78f47f44efbf29837e306de941, type: 3}
+  - {fileID: 2800000, guid: 9d8147dd364d43559c0cb38935db4472, type: 3}
+  - {fileID: 2800000, guid: 8068d7c8a546496ebe07c99e60e06ae3, type: 3}
+  - {fileID: 2800000, guid: 936b9edcdfef4589828e2e556942596f, type: 3}
+  - {fileID: 2800000, guid: 3f5e6edac1f84dbe8b964c9f3a4af827, type: 3}
+  pauseCard: {fileID: 1586834027}
+  pauseTitle: {fileID: 1074237513}
+  actions:
+  - {fileID: 10142745}
+  - {fileID: 2071772690}
+  - {fileID: 400895991}
+  - {fileID: 1994286624}
 --- !u!224 &1942043739
 RectTransform:
   m_ObjectHideFlags: 0

@@ -66,12 +66,12 @@ public class GameSettingsUI : MonoBehaviour
         BuildResolutionOptions();
         ConnectEvents();
         settingsPanel.SetActive(false);
-        quitConfirmPanel.SetActive(false);
+        if (quitConfirmPanel) quitConfirmPanel.SetActive(false);
         controlKeyBackground.SetActive(false);
         uiBackground.SetActive(false);
     }
 
-    // Both menu scenes use the same two-column settings panel.
+    // The pool menu uses sibling captions and readouts. Legacy scenes nest the label.
     private void AddWalkMotionSetting()
     {
         var parent = sensitivitySlider.transform.parent;
@@ -82,16 +82,39 @@ public class GameSettingsUI : MonoBehaviour
         slider.maxValue = 1f;
         slider.SetValueWithoutNotify(WalkMotion);
         var label = slider.GetComponentInChildren<TMP_Text>(true);
-        label.text = "Walk Motion";
+        if (label)
+        {
+            label.text = "Walk Motion";
+            foreach (string row in new[] { "Sound", "SoundText" })
+                if (parent.Find(row) is RectTransform panel)
+                    panel.anchoredPosition += Vector2.up * 46;
+            ((RectTransform)sensitivitySlider.transform).anchoredPosition += Vector2.up * 46;
+            ((RectTransform)slider.transform).anchoredPosition += Vector2.down * 46;
+        }
+        else
+        {
+            var source = parent.GetComponentsInChildren<TMP_Text>(true);
+            var caption = System.Array.Find(source, t => t.name == "Sensitivity" && t.transform.parent == parent);
+            var level = parent.Find("Sensitivity level");
+            if (!caption || !level) { Destroy(slider.gameObject); return; }
+            label = Instantiate(caption, parent);
+            label.name = "Walk motion label";
+            var readout = Instantiate(level.GetComponent<Rubber.UI.PoolSliderReadout>(), parent);
+            readout.Bind(slider);
+            readout.name = "Walk motion level";
+            var shift = Vector2.down * 60;
+            label.rectTransform.anchoredPosition += shift;
+            ((RectTransform)slider.transform).anchoredPosition += shift;
+            ((RectTransform)readout.transform).anchoredPosition += shift;
+            ((RectTransform)controlKeyButton.transform).anchoredPosition += shift;
+            var language = parent.GetComponentInParent<Rubber.UI.PoolMenuLanguage>(true);
+            if (language) language.AddCaption(label, "Walk motion", "걷기 시점 흔들림");
+            else label.text = "Walk motion";
+        }
         label.enableAutoSizing = true;
-        label.fontSizeMin = 24f;
-        label.fontSizeMax = 35f;
+        label.fontSizeMin = 19f;
+        label.fontSizeMax = label.fontSize;
         label.textWrappingMode = TextWrappingModes.NoWrap;
-        foreach (string row in new[] { "Sound", "SoundText" })
-            if (parent.Find(row) is RectTransform panel)
-                panel.anchoredPosition += Vector2.up * 46;
-        ((RectTransform)sensitivitySlider.transform).anchoredPosition += Vector2.up * 46;
-        ((RectTransform)slider.transform).anchoredPosition += Vector2.down * 46;
         slider.onValueChanged.AddListener(value =>
         {
             WalkMotion = value;
@@ -101,7 +124,7 @@ public class GameSettingsUI : MonoBehaviour
 
     private void ConnectEvents()
     {
-        openButton.onClick.AddListener(OpenSettings);
+        if (openButton) openButton.onClick.AddListener(OpenSettings);
         closeButton.onClick.AddListener(CloseSettings);
         if (applyButton != null)
             applyButton.onClick.AddListener(ApplySettings);
@@ -112,9 +135,9 @@ public class GameSettingsUI : MonoBehaviour
         sensitivitySlider.onValueChanged.AddListener(_ => ApplySettings());
         fullScreenToggle.onValueChanged.AddListener(on => { ApplySettings(); Sfx.UI(on ? "ui_on" : "ui_off"); });
         resolutionDropdown.onValueChanged.AddListener(_ => { ApplySettings(); Sfx.UI("ui_select"); });
-        quitButton.onClick.AddListener(OpenQuitConfirm);
-        confirmQuitButton.onClick.AddListener(QuitGame);
-        cancelQuitButton.onClick.AddListener(CloseQuitConfirm);
+        if (quitButton) quitButton.onClick.AddListener(OpenQuitConfirm);
+        if (confirmQuitButton) confirmQuitButton.onClick.AddListener(QuitGame);
+        if (cancelQuitButton) cancelQuitButton.onClick.AddListener(CloseQuitConfirm);
         controlKeyButton.onClick.AddListener(ToggleControlKeyBackground);
     }
 
@@ -127,18 +150,24 @@ public class GameSettingsUI : MonoBehaviour
         }
 
         if (controlKeyBackground.activeSelf && Time.frameCount > controlKeyOpenedFrame && AnyInputPressed())
-            controlKeyBackground.SetActive(false);
+            HideControlKeys();
     }
 
     private void CloseTopUI()
     {
-        if (controlKeyBackground.activeSelf)
+        if (resolutionDropdown && resolutionDropdown.IsExpanded)
         {
-            controlKeyBackground.SetActive(false);
+            resolutionDropdown.Hide();
             return;
         }
 
-        if (quitConfirmPanel.activeSelf)
+        if (controlKeyBackground.activeSelf)
+        {
+            HideControlKeys();
+            return;
+        }
+
+        if (quitConfirmPanel && quitConfirmPanel.activeSelf)
         {
             CloseQuitConfirm();
             return;
@@ -229,11 +258,20 @@ public class GameSettingsUI : MonoBehaviour
         uiBackground.SetActive(true);
         settingsPanel.SetActive(true);
         Sfx.UI("ui_open");
+        if (managedByGameFlow) masterVolumeSlider.Select();
     }
 
     public void CloseSettings()
     {
         if (settingsPanel.activeSelf) Sfx.UI("ui_close");
+        if (settingsPanel.activeInHierarchy && settingsPanel.TryGetComponent(out Rubber.UI.PoolMenuDrawer drawer))
+            drawer.Close(FinishCloseSettings);
+        else
+            FinishCloseSettings();
+    }
+
+    private void FinishCloseSettings()
+    {
         settingsPanel.SetActive(false);
         controlKeyBackground.SetActive(false);
         uiBackground.SetActive(false);
@@ -242,12 +280,23 @@ public class GameSettingsUI : MonoBehaviour
 
     public void ToggleControlKeyBackground()
     {
-        bool shouldOpen = !controlKeyBackground.activeSelf;
-        controlKeyBackground.SetActive(shouldOpen);
-        Sfx.UI(shouldOpen ? "ui_controls" : "ui_back");
+        if (controlKeyBackground.activeSelf)
+        {
+            HideControlKeys();
+            return;
+        }
+        Sfx.UI("ui_controls");
+        controlKeyBackground.SetActive(true);
+        controlKeyOpenedFrame = Time.frameCount;
+    }
 
-        if (shouldOpen)
-            controlKeyOpenedFrame = Time.frameCount;
+    private void HideControlKeys()
+    {
+        Sfx.UI("ui_back");
+        if (controlKeyBackground.TryGetComponent(out Rubber.UI.PoolKeyGuide guide))
+            guide.Hide();
+        else
+            controlKeyBackground.SetActive(false);
     }
 
     public void QuitGame()
@@ -270,6 +319,14 @@ public class GameSettingsUI : MonoBehaviour
     public void CloseQuitConfirm()
     {
         Sfx.UI("ui_back");
+        if (quitConfirmPanel.activeInHierarchy && quitConfirmPanel.TryGetComponent(out Rubber.UI.PoolMenuDrawer drawer))
+            drawer.Close(FinishCloseQuitConfirm);
+        else
+            FinishCloseQuitConfirm();
+    }
+
+    private void FinishCloseQuitConfirm()
+    {
         quitConfirmPanel.SetActive(false);
         uiBackground.SetActive(false);
     }

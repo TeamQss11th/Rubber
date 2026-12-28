@@ -35,42 +35,38 @@ namespace Rubber.EditorTools
             bool background=Application.runInBackground;Application.runInBackground=true;
             try
             {
-                var bg=UnityEngine.Object.FindAnyObjectByType<VillaMenuBackground>();
-                yield return null;
-                Assert(LoadingScreenUI.IsLoading&&!bg.Ready,"startup covered by loading screen before villa is ready");
-                yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/MenuBackground/loading.png"));
-                yield return Wait(()=>bg.Ready);yield return new WaitForSecondsRealtime(3);
-                Assert(!LoadingScreenUI.IsLoading,"startup loading completes after rendered background");
-                Assert(UnityEngine.Object.FindObjectsByType<PlayerInputReader>().Length==1&&!UnityEngine.Object.FindAnyObjectByType<PlayerInputReader>().enabled,"preview player disabled");
+                yield return new WaitForEndOfFrame();
+                var water=UnityEngine.Object.FindAnyObjectByType<PoolMenuWater>();
+                Assert(water && water.canvasRenderer.GetMesh()?.vertexCount > 0,"pool surface rendered");
+                Assert(!LoadingScreenUI.IsLoading && SceneManager.sceneCount==1 &&
+                       !UnityEngine.Object.FindAnyObjectByType<PlayerInputReader>(),"menu opens without loading a gameplay preview");
                 Assert(UnityEngine.Object.FindObjectsByType<EventSystem>().Length==1&&Cursor.lockState==CursorLockMode.None,"one menu input system and free cursor");
-                float hour=bg.Lighting.hour;var position=bg.menuCamera.transform.position;
-                yield return new WaitForSecondsRealtime(2);
-                Assert(bg.Lighting.hour>hour&&Vector3.Distance(position,bg.menuCamera.transform.position)>.01f,"time and camera advance");
-                Assert(bg.menuCamera.targetTexture.height<=1080&&bg.menuCamera.targetTexture.width<=Screen.width,"background source capped at 1080p");
+                if(water)
+                {
+                    var bar=UnityEngine.Object.FindAnyObjectByType<PoolMenuBar>();
+                    yield return Wait(()=>!bar||!bar.IsIntroducing);
+                    var duck=(RectTransform)new SerializedObject(water).FindProperty("duck").objectReferenceValue;
+                    var position=duck.position;
+                    yield return new WaitForSecondsRealtime(.75f);
+                    Assert(Vector3.Distance(position,duck.position)>.01f,"duck follows the waves");
+                }
                 var menuUI=UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>();
                 var startButton=(UnityEngine.UI.Button)new SerializedObject(menuUI).FindProperty("startButton").objectReferenceValue;
                 var hits=new List<RaycastResult>();
                 EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(null,startButton.transform.position)},hits);
                 Assert(hits.Count>0&&hits[0].gameObject.GetComponentInParent<UnityEngine.UI.Button>()==startButton,"background does not block Start button");
-                bg.AnimateCamera=false;bg.Lighting.running=false;
-                for(int i=0;i<5;i++)
-                {
-                    bg.OrbitTime=i*bg.orbitSeconds/4;bg.PositionCamera();bg.Lighting.SetHour(i==3?18:i==4?23:10);
-                    yield return new WaitForSecondsRealtime(1);yield return new WaitForEndOfFrame();
-                    ScreenCapture.CaptureScreenshot(Path.GetFullPath($"Docs/MenuBackground/view-{i}.png"));
-                }
-                UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>().StartGame();
-                yield return Wait(()=>!LoadingScreenUI.IsLoading&&!UnityEngine.Object.FindAnyObjectByType<VillaMenuBackground>());
+                startButton.onClick.Invoke();
+                yield return Wait(()=>!LoadingScreenUI.IsLoading&&SceneManager.GetActiveScene().name=="GameplayScene");
                 yield return null;
                 var flow=UnityEngine.Object.FindAnyObjectByType<Rubber.Core.VillaGameFlow>();
                 Assert(flow&&flow.enabled&&flow.input.enabled&&flow.registry.ReturnedCount==0,"fresh gameplay after menu preview");
                 Assert(SceneManager.sceneCount==1&&UnityEngine.Object.FindObjectsByType<EventSystem>().Length==1,"no duplicate villa or event system");
                 flow.Pause();flow.ReturnToMenu();
-                yield return Wait(()=>{var b=UnityEngine.Object.FindAnyObjectByType<VillaMenuBackground>();return b&&b.Ready&&!LoadingScreenUI.IsLoading;});
-                Assert(UnityEngine.Object.FindObjectsByType<VillaMenuBackground>().Length==1,"menu return restores one background");
+                yield return Wait(()=>!LoadingScreenUI.IsLoading&&SceneManager.GetActiveScene().name=="MainMenu");
+                Assert(UnityEngine.Object.FindObjectsByType<PoolMenuWater>().Length==1,"menu return restores one background");
                 // A second menu/game round trip must also restore controls.
                 UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>().StartGame();
-                yield return Wait(()=>!LoadingScreenUI.IsLoading&&!UnityEngine.Object.FindAnyObjectByType<VillaMenuBackground>());
+                yield return Wait(()=>!LoadingScreenUI.IsLoading&&SceneManager.GetActiveScene().name=="GameplayScene");
                 yield return null;
                 Assert(UnityEngine.Object.FindAnyObjectByType<Rubber.Core.VillaGameFlow>().input.enabled,"second start restores gameplay input");
                 flow=UnityEngine.Object.FindAnyObjectByType<Rubber.Core.VillaGameFlow>();flow.Pause();flow.ReturnToMenu();
@@ -81,9 +77,9 @@ namespace Rubber.EditorTools
                 yield return Wait(()=>!LoadingScreenUI.IsLoading);
                 Assert(UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>(),"Start during menu return does not start a competing transition");
                 menuUI.StartGame();
-                yield return Wait(()=>!LoadingScreenUI.IsLoading&&!UnityEngine.Object.FindAnyObjectByType<VillaMenuBackground>());
+                yield return Wait(()=>!LoadingScreenUI.IsLoading&&SceneManager.GetActiveScene().name=="GameplayScene");
                 yield return null;
-                Assert(SceneManager.sceneCount==1&&UnityEngine.Object.FindAnyObjectByType<Rubber.Core.VillaGameFlow>().input.enabled,"Start safely waits for preview cleanup");
+                Assert(SceneManager.sceneCount==1&&UnityEngine.Object.FindAnyObjectByType<Rubber.Core.VillaGameFlow>().input.enabled,"Start restores gameplay after the return transition");
                 Assert(errors.Count==0,"runtime errors="+errors.Count);
             }
             finally
