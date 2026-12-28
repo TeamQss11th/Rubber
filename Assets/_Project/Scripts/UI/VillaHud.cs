@@ -22,6 +22,8 @@ namespace Rubber.UI
         static readonly Color Ivory = new Color32(255, 248, 226, 255);
         static readonly Color Gold = new Color32(255, 202, 62, 255);
         TMP_Text pauseHint;
+        TMP_Text keyringHint;
+        int lastKeyringState = -1;
         RectTransform dial;
         CanvasGroup[] restFade;
         float visibility = 1f;
@@ -56,6 +58,10 @@ namespace Rubber.UI
             flow.counter.enabled = false;
             pauseHint.name = "Pause shortcut";
             Place(pauseHint.rectTransform, Vector2.right, -174, 67, 240, 56);
+            keyringHint = Instantiate(pauseHint, transform);
+            keyringHint.name = "Keyring status";
+            Place(keyringHint.rectTransform, Vector2.one, -220, -248, 360, 44);
+            keyringHint.gameObject.SetActive(false);
             objective.rectTransform.anchoredPosition = new Vector2(0, -119);
             controls.gameObject.SetActive(false);
             // Keep pause, settings and the collection celebration independent.
@@ -82,6 +88,9 @@ namespace Rubber.UI
         {
             korean = PoolMenuLanguage.Korean;
             Format(pauseHint, 24, korean ? hangul : latin);
+            Format(keyringHint, 22, korean ? hangul : latin);
+            keyringHint.alignment = TextAlignmentOptions.Right;
+            lastKeyringState = -1;
             pauseHint.alignment = TextAlignmentOptions.Right;
             pauseHint.text = "<color=#FFCA3E>ESC</color>   " + (korean ? "일시정지" : "Pause");
 
@@ -92,10 +101,28 @@ namespace Rubber.UI
             StylePause(face);
         }
 
+        void UpdateKeyring(bool playing)
+        {
+            var ring = flow.input.Keyring;
+            int state = 0;
+            if (playing && ring && !(flow.input.Rest && flow.input.Rest.IsResting))
+            {
+                if (Time.time < ring.HintUntil) state = ring.IsOut ? -2 : -3;
+                else if (ring.Remaining > 0) state = Mathf.CeilToInt(ring.Remaining);
+            }
+            if (state == lastKeyringState) return;
+            lastKeyringState = state;
+            keyringHint.gameObject.SetActive(state != 0);
+            if (state == -2) keyringHint.text = korean ? "F  키링 넣기" : "F  Put keyring away";
+            else if (state == -3) keyringHint.text = korean ? "G  오리 내려놓기" : "G  Put duck down";
+            else if (state > 0) keyringHint.text = korean ? $"키링  ·  {state}초" : $"Keyring  ·  {state}s";
+        }
+
         void LateUpdate()
         {
             if (korean != PoolMenuLanguage.Korean) RefreshLanguage();
             bool playing = flow.CurrentPhase == VillaGameFlow.Phase.Playing && !LoadingScreenUI.IsLoading;
+            UpdateKeyring(playing && !flow.ShowingHomecoming);
             var count = flow.counter.transform.parent.gameObject;
             if (count.activeSelf != playing)
             {

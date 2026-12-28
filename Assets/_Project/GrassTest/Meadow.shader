@@ -30,6 +30,7 @@ Shader "Rubber/Meadow"
         float _Wind, _Radius;
         CBUFFER_END
         float _IslandNight;
+        float4 _KeyringOrigin, _KeyringDirection, _KeyringRadiance;
 
         float hash(float2 p)
         {
@@ -111,6 +112,14 @@ Shader "Rubber/Meadow"
         {
             Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
             half3 fill=lerp(half3(.32,.38,.42),half3(.018,.038,.093),_IslandNight);
+            if (_KeyringRadiance.w > 0)
+            {
+                float3 d = i.world - _KeyringOrigin.xyz;
+                float r2 = max(dot(d,d), .01);
+                float cone = smoothstep(.743, .961, dot(d, _KeyringDirection.xyz) * rsqrt(r2));
+                float fade = saturate(1 - r2 * _KeyringOrigin.w);
+                fill += _KeyringRadiance.rgb * (.46 * cone * fade * fade / (1 + r2));
+            }
             return half4(i.color*(fill+.72*sun.color*sun.shadowAttenuation),1);
         }
         ENDHLSL
