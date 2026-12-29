@@ -48,8 +48,10 @@ namespace Rubber.EditorTools
                 var menu=UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>();Assert(menu!=null,"MainMenu ready");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/menu.png"));
                 menu.StartGame();menu.StartGame();yield return WaitScene("GameplayScene");yield return null;
-                var flow=UnityEngine.Object.FindAnyObjectByType<Flow>();Assert(flow&&flow.registry.TotalDuckCount==25&&flow.registry.ReturnedCount==0,"menu starts 25-duck game");
-                Assert(flow.input.enabled&&flow.counter.text=="00 / 25"&&Time.timeScale==1,"HUD/input/time ready after loading");
+                const int expectedCount=35;
+                var flow=UnityEngine.Object.FindAnyObjectByType<Flow>();
+                Assert(flow&&flow.registry.TotalDuckCount==expectedCount&&flow.registry.ReturnedCount==0,$"menu starts {expectedCount}-duck game");
+                Assert(flow.input.enabled&&flow.counter.text==$"00 / {expectedCount:00}"&&Time.timeScale==1,"HUD/input/time ready after loading");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/gameplay.png"));
                 keyboard=InputSystem.AddDevice<Keyboard>();InputSystem.QueueStateEvent(keyboard,new KeyboardState());yield return null;yield return null;
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Escape));
@@ -73,11 +75,14 @@ namespace Rubber.EditorTools
                 Assert(flow.input.enabled&&Time.timeScale==1&&Cursor.lockState==CursorLockMode.Locked,"Escape resume restores gameplay and cursor");
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());yield return null;
                 var ducks=UnityEngine.Object.FindObjectsByType<RubberDuckInteractable>();
+                Assert(ducks.Length==expectedCount&&ducks.All(d=>d.Data)&&
+                    ducks.Select(d=>d.Data.Id).OrderBy(id=>id).SequenceEqual(Enumerable.Range(2001,expectedCount)),
+                    "one active duck per collection ID");
                 int celebrations=0;
                 flow.registry.AllDucksReturned+=()=>celebrations++;
                 foreach(var duck in ducks)Assert(flow.registry.TryRegister(duck),"progress registration "+duck.Data.Id);
                 Assert(flow.CurrentPhase==Flow.Phase.Playing&&!flow.completePanel.activeSelf&&flow.input.enabled&&
-                    flow.detector.enabled&&flow.reticle.activeSelf&&Time.timeScale==1&&flow.counter.text=="25 / 25",
+                    flow.detector.enabled&&flow.reticle.activeSelf&&Time.timeScale==1&&flow.counter.text==$"{expectedCount:00} / {expectedCount:00}",
                     "all ducks home keeps controls, interaction and time running");
                 Assert(!flow.registry.TryRegister(ducks[0])&&celebrations==1,"celebrate only once");
                 var completedAt=flow.ElapsedSeconds;
@@ -86,11 +91,12 @@ namespace Rubber.EditorTools
                 var hud=flow.counter.canvas.transform;
                 Assert(flow.ShowingHomecoming&&!hud.Find("Day and night").gameObject.activeSelf,"clock yields to the celebration");
                 Assert(string.Concat(flow.counter.transform.parent.GetComponentsInChildren<UnityEngine.UI.RawImage>()
-                    .Where(img=>img.name.StartsWith("Digit ")).Select(img=>img.texture.name))=="2525","visible HUD reads 25 / 25");
+                    .Where(img=>img.name.StartsWith("Digit ")).Select(img=>img.texture.name))==$"{expectedCount:00}{expectedCount:00}",
+                    $"visible HUD reads {expectedCount:00} / {expectedCount:00}");
                 yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.GetFullPath("Docs/GameFlow/complete.png"));
                 flow.Pause();Assert(flow.pausePanel.activeSelf,"pause still available after collection");
                 var old=flow;flow.Restart();yield return WaitScene("GameplayScene",old);yield return null;
-                flow=UnityEngine.Object.FindAnyObjectByType<Flow>();Assert(flow.registry.ReturnedCount==0&&flow.registry.TotalDuckCount==25&&flow.input.enabled&&Time.timeScale==1,"restart resets collection/input/time");
+                flow=UnityEngine.Object.FindAnyObjectByType<Flow>();Assert(flow.registry.ReturnedCount==0&&flow.registry.TotalDuckCount==expectedCount&&flow.input.enabled&&Time.timeScale==1,"restart resets collection/input/time");
                 flow.Pause();flow.ReturnToMenu();yield return WaitScene("MainMenu");yield return new WaitForSecondsRealtime(.3f);
                 Assert(UnityEngine.Object.FindAnyObjectByType<MainMenuTransition>()&&Time.timeScale==1&&Cursor.lockState==CursorLockMode.None,"return to menu resets time/cursor");
                 Assert(UnityEngine.Object.FindObjectsByType<EventSystem>().Length==1&&UnityEngine.Object.FindObjectsByType<Rubber.Core.SceneManager>().Length==1,"no duplicate EventSystem or scene manager");
