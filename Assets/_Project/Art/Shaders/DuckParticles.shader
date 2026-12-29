@@ -13,6 +13,7 @@ Shader "Rubber/DuckParticles"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             half _HomecomingGlint;
+            half _ThrusterGlow;
             struct Vertex { float3 position : POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; };
             struct Output { float4 position : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; };
             Output Vert(Vertex v)
@@ -33,7 +34,8 @@ Shader "Rubber/DuckParticles"
                     half halo = falloff * falloff * .22h;
                     return half4(i.color.rgb * (1.0h + star), i.color.a * saturate(star + halo));
                 }
-                return half4(i.color.rgb, i.color.a * falloff * falloff);
+                return half4(i.color.rgb * (1.0h + _ThrusterGlow * falloff * falloff),
+                             i.color.a * falloff * falloff);
             }
             ENDHLSL
         }

@@ -18,6 +18,10 @@ namespace Rubber.Gameplay.Player
         private PlayerAudio gait;
         private PlayerRest rest;
         private PlayerDuckCarrier hands;
+        private SteelCarryBlur steelBlur;
+        private bool steelGrip;
+        private float gripYaw, loadBlend, fatigue;
+        private Vector2 loadOffset;
         private Vector3 walkOffset, walkVelocity;
         internal Transform Pivot => cameraPivot;
         internal Vector2 Angles => new(yaw, pitch);
@@ -33,6 +37,7 @@ namespace Rubber.Gameplay.Player
             gait = GetComponent<PlayerAudio>();
             rest = GetComponent<PlayerRest>();
             hands = GetComponent<PlayerDuckCarrier>();
+            steelBlur = new SteelCarryBlur(GetComponentInChildren<Camera>());
         }
 
         public void Look(Vector2 mouseDelta)
@@ -40,14 +45,59 @@ namespace Rubber.Gameplay.Player
             if (!cameraPivot) return;
             // Mouse delta already measures movement per frame; do not multiply by deltaTime.
             float effectiveSensitivity = sensitivity * Mathf.Max(0.01f, GameSettingsUI.Sensitivity);
-            SetAngles(Angles + new Vector2(mouseDelta.x, -mouseDelta.y) * effectiveSensitivity);
+            Vector2 turn = new Vector2(mouseDelta.x, -mouseDelta.y) * effectiveSensitivity;
+            if (hands && hands.HeldDuck && hands.HeldDuck.JetPowered)
+                turn = Vector2.ClampMagnitude(turn * .72f, 195f * Time.deltaTime);
+            if (hands && hands.HoldingSteel)
+            {
+                BeginSteelGrip();
+                turn = Vector2.ClampMagnitude(turn * .55f, 95f * Time.deltaTime);
+                turn.x = Mathf.Clamp(yaw + turn.x, gripYaw - 70f, gripYaw + 70f) - yaw;
+                // Allow a steep pickup angle to settle instead of snapping on the first frame.
+                turn.y = Mathf.Clamp(pitch + turn.y, Mathf.Min(-28f, pitch), Mathf.Max(46f, pitch)) - pitch;
+            }
+            SetAngles(Angles + turn);
         }
 
         internal void SetAngles(Vector2 angles)
         {
             yaw = angles.x;
             pitch = Mathf.Clamp(angles.y, -pitchLimit, pitchLimit);
-            cameraPivot.localRotation = Quaternion.Euler(pitch, yaw, 0f);
+            ApplyRotation();
+        }
+
+        private void ApplyRotation() => cameraPivot.localRotation = Quaternion.Euler(
+            Mathf.Clamp(pitch + loadOffset.y, -pitchLimit, pitchLimit), yaw + loadOffset.x, 0f);
+
+        private void BeginSteelGrip()
+        {
+            if (steelGrip) return;
+            steelGrip = true;
+            gripYaw = yaw;
+        }
+
+        private void UpdateSteelGrip()
+        {
+            if (hands && hands.HoldingSteel)
+            {
+                BeginSteelGrip();
+                fatigue = hands.SteelStrain;
+                pitch = Mathf.MoveTowards(pitch, Mathf.Clamp(pitch, -28f, 46f), 95f * Time.deltaTime);
+            }
+            else
+            {
+                steelGrip = false;
+                if (loadBlend <= 0f) return;
+            }
+            loadBlend = Mathf.MoveTowards(loadBlend, steelGrip ? 1f : 0f, Time.deltaTime / .38f);
+            float weight = Mathf.SmoothStep(0f, 1f, loadBlend);
+            float tremor = GameSettingsUI.WalkMotion * (.24f + .94f * fatigue * fatigue);
+            float t = Time.time;
+            loadOffset = weight * new Vector2(
+                tremor * (.62f * Mathf.Sin(11f * t) + .24f * Mathf.Sin(21f * t)),
+                7f + 5f * fatigue + tremor * (.75f * Mathf.Sin(16f * t) + .35f * Mathf.Sin(27f * t)));
+            ApplyRotation();
+            steelBlur?.SetWeight(weight, fatigue);
         }
 
         public void SmoothStep(float height)
@@ -88,7 +138,9 @@ namespace Rubber.Gameplay.Player
 
         private void LateUpdate()
         {
-            if (!cameraPivot || Time.deltaTime <= 0 || (rest && rest.IsResting)) return;
+            if (!cameraPivot || Time.deltaTime <= 0) return;
+            UpdateSteelGrip();
+            if (rest && rest.IsResting) return;
             if (stepOffset != 0f)
             {
                 stepOffset = Mathf.SmoothDamp(stepOffset, 0f, ref stepOffsetVelocity,
@@ -104,6 +156,16 @@ namespace Rubber.Gameplay.Player
             cameraPivot.localPosition = cameraLocalPosition + Vector3.up * stepOffset + walkOffset;
         }
 
-        private void OnDisable() => ResetStepSmoothing();
+        private void OnDisable()
+        {
+            ResetStepSmoothing();
+            steelBlur?.SetWeight(0f, 0f);
+            steelGrip = false;
+            loadBlend = 0f;
+            loadOffset = Vector2.zero;
+            if (cameraPivot) ApplyRotation();
+        }
+
+        private void OnDestroy() => steelBlur?.Dispose();
     }
 }

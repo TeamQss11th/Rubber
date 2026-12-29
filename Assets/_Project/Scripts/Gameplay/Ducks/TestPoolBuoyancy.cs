@@ -22,7 +22,7 @@ namespace Rubber.Gameplay.Ducks
             Vector3 dz = t.TransformVector(Vector3.forward * (hull.size.z / Across));
             float thickness = Mathf.Max(.001f, Mathf.Abs(dx.y) + Mathf.Abs(dy.y) + Mathf.Abs(dz.y));
             float height = dy.magnitude * Layers;
-            float liftRatio = Mathf.Clamp(height / Mathf.Max(.005f, duck.FloatDepth), 1.1f, 4f);
+            float liftRatio = duck.LimitBuoyancy(Mathf.Clamp(height / Mathf.Max(.005f, duck.FloatDepth), 1.1f, 4f));
             Vector3 min = water.min, max = water.max;
             float centerWave = 0f;
             Vector3 slope = Vector3.zero;

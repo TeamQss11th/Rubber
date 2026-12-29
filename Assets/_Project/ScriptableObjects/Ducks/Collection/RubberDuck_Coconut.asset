@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1100000000000000000000000000001, type: 3}
+  m_Name: RubberDuck_Coconut
+  m_EditorClassIdentifier: Assembly-CSharp::Rubber.Gameplay.Ducks.RubberDuckData
+  id: 2024
+  displayName: "\uCF54\uCF54\uB11B \uC624\uB9AC"
+  description: "\uC57C\uC790\uC218\uC5D0 \uC5F4\uB9B0 \uCF54\uCF54\uB11B \uC18D\uC5D0\uC11C
+    \uD770 \uC624\uB9AC\uAC00 \uBE7C\uAF3C \uC5BC\uAD74\uC744 \uB0B4\uBC00\uC5B4\uC694."
+  collectionIcon: {fileID: 0}
+  uniqueSound: {fileID: 0}
+  heldPositionOffset: {x: 0.034, y: -0.07, z: 0.11}
+  heldEulerAngleOffset: {x: 0, y: 21, z: 0}
+  useUprightStabilization: 1
+  traitTypes: 

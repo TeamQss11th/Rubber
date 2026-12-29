@@ -14,6 +14,13 @@ namespace Rubber.Gameplay.Ducks.Traits
         Hover = 9,
         Ice = 10,
         Glow = 11,
-        RubberChicken = 12
+        RubberChicken = 12,
+        Magnet = 13,
+        Jet = 14,
+        Steel = 15,
+        Singer = 16,
+        Moonwalk = 17,
+        Fire = 18,
+        Bartender = 19
     }
 }

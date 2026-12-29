@@ -74,7 +74,7 @@ namespace Rubber.Gameplay.Ducks
             float depth = water.max.y - body.position.y;
             if (depth <= 0f) return;
             if (!duck.IsHovering) duck.StabilizeUpright();
-            float acceleration = Mathf.Max(0f, depth * Physics.gravity.magnitude / duck.FloatDepth
+            float acceleration = Mathf.Max(0f, duck.LimitBuoyancy(depth / duck.FloatDepth) * Physics.gravity.magnitude
                 - body.linearVelocity.y * 12f);
             body.AddForce(Vector3.up * acceleration, ForceMode.Acceleration);
         }

@@ -40,11 +40,45 @@ namespace Rubber.Gameplay.Ducks.Traits
         }
     }
 
+    internal sealed class SteelTrait : DuckTrait
+    {
+        internal static Vector3 LaunchVelocity(Vector3 requested)
+        {
+            if (requested.sqrMagnitude == 0f) return Vector3.zero;
+            Vector3 velocity = Vector3.ClampMagnitude(requested * .09f, 1.25f);
+            velocity.y = Mathf.Min(velocity.y, -.55f);
+            return velocity;
+        }
+        private Rubber.World.VillaDuckBuoyancy buoyancy;
+
+        protected override RubberDuckTraitExecution Setup()
+        {
+            context.Duck.IsSteel = true;
+            context.Duck.CarrySpeedMultiplier = .4f;
+            buoyancy = context.Duck.GetComponent<Rubber.World.VillaDuckBuoyancy>();
+            return new(false, 0f);
+        }
+
+        public override void OnInterval()
+        {
+            var body = context.Rigidbody;
+            if (body.isKinematic || body.IsSleeping() || !body.useGravity ||
+                (buoyancy && buoyancy.IsFloating)) return;
+
+            // Blend through the apex. Leave resting contacts and underwater drag alone.
+            float down = -body.linearVelocity.y;
+            if (!context.Duck.IsThrown && down < .2f) return;
+            float fall = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-1f, 4f, down));
+            body.AddForce(Physics.gravity * Mathf.Lerp(.52f, 1.02f, fall), ForceMode.Acceleration);
+        }
+    }
+
     internal sealed class IceTrait : DuckTrait, System.IDisposable
     {
         private PhysicsMaterial ice;
         protected override RubberDuckTraitExecution Setup()
         {
+            context.Duck.IsSlippery = true;
             ice = new PhysicsMaterial("Duck ice")
             {
                 staticFriction = .01f, dynamicFriction = .005f,
@@ -68,7 +102,7 @@ namespace Rubber.Gameplay.Ducks.Traits
 
         protected override RubberDuckTraitExecution Setup()
         {
-            context.Duck.ThrowCollision += CheckWall;
+            context.Duck.CollisionEntered += CheckWall;
             buoyancy = context.Duck.GetComponent<Rubber.World.VillaDuckBuoyancy>();
             if (!context.Duck.IsReturned && !context.Duck.IsHeld)
                 context.Rigidbody.isKinematic = true;
@@ -77,6 +111,7 @@ namespace Rubber.Gameplay.Ducks.Traits
 
         private void CheckWall(Collision collision)
         {
+            if (!context.Duck.IsThrown) return;
             for (int i = 0; i < collision.contactCount; i++)
             {
                 var contact = collision.GetContact(i);
@@ -137,7 +172,7 @@ namespace Rubber.Gameplay.Ducks.Traits
             body.MovePosition(Vector3.Lerp(startPosition, endPosition, t));
         }
 
-        public void Dispose() => context.Duck.ThrowCollision -= CheckWall;
+        public void Dispose() => context.Duck.CollisionEntered -= CheckWall;
     }
 
     internal sealed class HoverTrait : DuckTrait
@@ -146,7 +181,7 @@ namespace Rubber.Gameplay.Ducks.Traits
         private const float AirDrag = 1.25f;
         private const float MaxVerticalAcceleration = 23f;
         private const float BrakingAcceleration = 16f;
-        private ParticleSystem flame;
+        private ParticleSystem core, flare, sparks;
         private readonly RaycastHit[] hits = new RaycastHit[16];
 
         internal static Vector3 LimitDive(Vector3 origin, Vector3 launch)
@@ -167,7 +202,9 @@ namespace Rubber.Gameplay.Ducks.Traits
 
         protected override RubberDuckTraitExecution Setup()
         {
-            flame = DuckEffects.Create(context.Transform, DuckEffect.Flame);
+            flare = DuckEffects.HoverPlume(context.Transform, false);
+            core = DuckEffects.HoverPlume(context.Transform, true);
+            sparks = DuckEffects.HoverSparks(context.Transform);
             context.Duck.IsHovering = true;
             return new(true, 0f);
         }
@@ -176,16 +213,47 @@ namespace Rubber.Gameplay.Ducks.Traits
         {
             if (!context.Duck.IsHeld) return TraitInteractionResult.Continue;
             context.Duck.IsHovering = !context.Duck.IsHovering;
-            flame.gameObject.SetActive(context.Duck.IsHovering);
+            UpdateExhaust(0f);
             return TraitInteractionResult.Consumed;
+        }
+
+        private void UpdateExhaust(float thrust)
+        {
+            var duck = context.Duck;
+            duck.HoverThrust = thrust;
+            if (thrust > .45f)
+            {
+                var emission = sparks.emission;
+                emission.rateOverTime = Mathf.Lerp(8f, 62f, Mathf.InverseLerp(.45f, 1f, thrust));
+                if (!sparks.isEmitting) sparks.Play(false);
+            }
+            else if (sparks.isEmitting) sparks.Stop(false);
+            // A short pilot flame shows the selected mode while the duck is in hand.
+            float power = duck.IsHeld && duck.IsHovering ? .15f : thrust;
+            if (power <= 0f)
+            {
+                if (core.isEmitting) core.Stop(false);
+                if (flare.isEmitting) flare.Stop(false);
+                return;
+            }
+            float pulse = 1f + .055f * Mathf.Sin(37f * Time.time) + .035f * Mathf.Sin(59f * Time.time);
+            float speed = (.42f + 1.95f * power) * pulse;
+            var inner = core.main;
+            inner.startSpeed = speed;
+            var outer = flare.main;
+            outer.startSpeed = speed * .84f;
+            if (!core.isEmitting) core.Play(false);
+            if (!flare.isEmitting) flare.Play(false);
         }
 
         public override void OnInterval()
         {
-            if (!context.Duck.IsHovering || context.Duck.IsHeld) return;
-
             Rigidbody body = context.Rigidbody;
-            if (body.isKinematic) return;
+            if (!context.Duck.IsHovering || context.Duck.IsHeld || body.isKinematic)
+            {
+                UpdateExhaust(0f);
+                return;
+            }
             context.Duck.StabilizeUpright();
             Vector3 start = body.position + Vector3.up * .12f;
             int count = Physics.RaycastNonAlloc(start, Vector3.down, hits, 100f,
@@ -221,6 +289,9 @@ namespace Rubber.Gameplay.Ducks.Traits
             float vertical = Mathf.Clamp((targetSpeed - velocity.y) * 12f,
                 -MaxVerticalAcceleration, MaxVerticalAcceleration);
             acceleration.y = Mathf.Lerp(acceleration.y, vertical - Physics.gravity.y, authority);
+            // Keep the engine lit during descent. Only positive corrective lift adds boost.
+            float boost = Mathf.Clamp01(vertical / MaxVerticalAcceleration);
+            UpdateExhaust(authority * Mathf.Lerp(.58f, 1f, boost));
             body.AddForce(acceleration, ForceMode.Acceleration);
             if (pool && pool.Registry && !context.Duck.IsReturned && Mathf.Abs(error) < .025f)
                 pool.Registry.TryRegister(context.Duck);

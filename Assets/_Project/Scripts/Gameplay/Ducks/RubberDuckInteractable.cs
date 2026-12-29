@@ -20,7 +20,17 @@ namespace Rubber.Gameplay.Ducks
         public bool IsReturned => isReturned;
         internal float FloatDepth { get; set; } = .045f;
         internal bool IsHovering { get; set; }
+        internal float HoverThrust { get; set; }
+        internal bool IsSteel { get; set; }
+        internal bool IsSlippery { get; set; }
+        internal bool JetPowered { get; set; }
+        internal float CarrySpeedMultiplier { get; set; } = 1f;
+        internal bool BackwardOnly { get; set; }
         public RubberDuckData Data => data;
+
+        // Lift is expressed as a multiple of weight. Even fully submerged, steel
+        // displaces only about 1/8 of its weight in water.
+        internal float LimitBuoyancy(float lift) => IsSteel ? Mathf.Min(.125f, lift) : lift;
 
         public void Configure(RubberDuckData duckData) => data = duckData;
 
@@ -66,6 +76,7 @@ namespace Rubber.Gameplay.Ducks
             if (carrier || !newCarrier || !anchor) return false;
             if (!body) body = GetComponent<Rigidbody>();
 
+            BeforeCarry?.Invoke();
             duckColliders = GetComponentsInChildren<Collider>(true);
             colliderWasEnabled = new bool[duckColliders.Length];
             for (int i = 0; i < duckColliders.Length; i++)
@@ -96,13 +107,15 @@ namespace Rubber.Gameplay.Ducks
 
         internal float HoverResumeTime { get; private set; }
         internal bool IsThrown { get; private set; }
-        internal event System.Action<Collision> ThrowCollision;
+        internal event System.Action BeforeCarry;
+        internal event System.Action<Collision> CollisionEntered;
 
         internal void EndThrow() => IsThrown = false;
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (IsThrown) ThrowCollision?.Invoke(collision);
+            if (IsSteel || JetPowered) EndThrow();
+            CollisionEntered?.Invoke(collision);
         }
 
         internal void ReleaseAt(Vector3 position, Quaternion rotation, Vector3 launchVelocity = default)
@@ -116,6 +129,8 @@ namespace Rubber.Gameplay.Ducks
             body.isKinematic = false;
             body.useGravity = true;
             // Check clearance before re-enabling this duck's colliders.
+            if (IsSteel) launchVelocity = Traits.SteelTrait.LaunchVelocity(launchVelocity);
+            if (JetPowered) launchVelocity *= Traits.JetTrait.ThrowSpeedScale;
             body.linearVelocity = IsHovering
                 ? Traits.HoverTrait.LimitDive(position, launchVelocity)
                 : launchVelocity;

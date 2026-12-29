@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1100000000000000000000000000001, type: 3}
+  m_Name: RubberDuck_Flower
+  m_EditorClassIdentifier: Assembly-CSharp::Rubber.Gameplay.Ducks.RubberDuckData
+  id: 2026
+  displayName: "\uAF43 \uC624\uB9AC"
+  description: "\uBA38\uB9AC\uC640 \uB0A0\uAC1C\uC5D0 \uAF43\uC774 \uD540 \uBD84\uD64D
+    \uC624\uB9AC\uC608\uC694."
+  collectionIcon: {fileID: 0}
+  uniqueSound: {fileID: 0}
+  heldPositionOffset: {x: 0.015, y: -0.025, z: 0.045}
+  heldEulerAngleOffset: {x: 0, y: 46, z: 0}
+  useUprightStabilization: 1
+  traitTypes: 

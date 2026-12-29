@@ -13,7 +13,8 @@ namespace Rubber.Gameplay.Interaction
         {
             selectedRenderers = target
                 ? System.Array.FindAll(target.GetComponentsInChildren<Renderer>(true),
-                    renderer => renderer is not ParticleSystemRenderer)
+                    renderer => renderer is not ParticleSystemRenderer &&
+                        !renderer.TryGetComponent<Ducks.Traits.EmberVolume>(out _))
                 : System.Array.Empty<Renderer>();
         }
 

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1100000000000000000000000000001, type: 3}
+  m_Name: RubberDuck_Bartender
+  m_EditorClassIdentifier: Assembly-CSharp::Rubber.Gameplay.Ducks.RubberDuckData
+  id: 2035
+  displayName: "\uBC14\uD150\uB354 \uC624\uB9AC"
+  description: "\uC190\uC5D0 \uB4E4\uACE0 \uC88C\uD074\uB9AD\uD558\uBA74 \uC5BC\uC74C\uC774
+    \uB4E0 \uC170\uC774\uCEE4\uB97C \uD798\uCC28\uAC8C \uD754\uB4E4\uC5B4\uC694."
+  collectionIcon: {fileID: 0}
+  uniqueSound: {fileID: 0}
+  heldPositionOffset: {x: 0.018, y: -0.042, z: 0.085}
+  heldEulerAngleOffset: {x: 0, y: 46, z: 0}
+  useUprightStabilization: 1
+  traitTypes: 13000000

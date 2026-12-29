@@ -1,3 +1,4 @@
+using Rubber.Gameplay.Ducks;
 using UnityEngine;
 
 namespace Rubber.Gameplay.Player
@@ -13,6 +14,7 @@ namespace Rubber.Gameplay.Player
         private Rigidbody body;
         private CapsuleCollider capsule;
         private PlayerCamera playerCamera;
+        private PlayerDuckCarrier hands;
         private Vector2 moveInput;
         private bool jumpRequested;
         private float? jumpSpeedLimit;
@@ -44,6 +46,7 @@ namespace Rubber.Gameplay.Player
             body = GetComponent<Rigidbody>();
             capsule = GetComponent<CapsuleCollider>();
             playerCamera = GetComponent<PlayerCamera>();
+            hands = GetComponent<PlayerDuckCarrier>();
             body.constraints = RigidbodyConstraints.FreezeRotation;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -59,10 +62,14 @@ namespace Rubber.Gameplay.Player
         {
             StepDelta = 0f;
             stepDownDelay = Mathf.Max(0f, stepDownDelay - Time.fixedDeltaTime);
-            bool hasMoveInput = moveInput.sqrMagnitude > .001f;
+            var held = hands ? hands.HeldDuck : null;
+            bool backwardOnly = held && held.BackwardOnly;
             Vector3 forward = Vector3.ProjectOnPlane(view ? view.forward : transform.forward, Vector3.up).normalized;
             Vector3 right = Vector3.Cross(Vector3.up, forward);
-            Vector3 direction = forward * moveInput.y + right * moveInput.x;
+            Vector3 direction = backwardOnly
+                ? forward * Mathf.Min(0f, moveInput.y)
+                : forward * moveInput.y + right * moveInput.x;
+            bool hasMoveInput = direction.sqrMagnitude > .001f;
             Vector3 bottom = body.position + capsule.center - Vector3.up * (capsule.height * 0.5f - capsule.radius);
             bool risingFromJump = jumpSpeedLimit.HasValue && body.linearVelocity.y > .1f;
             bool followEdge = body.linearVelocity.y <= .1f &&
@@ -84,10 +91,14 @@ namespace Rubber.Gameplay.Player
                 coyoteTimeRemaining = Mathf.Max(0f, coyoteTimeRemaining - Time.fixedDeltaTime);
 
             Vector3 currentHorizontal = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
-            Vector3 targetHorizontal = direction * stats.MoveSpeed;
-            float speedChange = direction.sqrMagnitude > 0.001f ? stats.Acceleration : stats.Deceleration;
+            // A turn or a mid-jump pickup must not carry sideways or forward momentum.
+            if (backwardOnly)
+                currentHorizontal = forward * Mathf.Min(0f, Vector3.Dot(currentHorizontal, forward));
+            float speed = stats.MoveSpeed * (held ? held.CarrySpeedMultiplier : 1f);
+            Vector3 targetHorizontal = direction * speed;
+            float speedChange = hasMoveInput ? stats.Acceleration : stats.Deceleration;
             // Stop on a ledge as soon as input is released instead of coasting off it.
-            Vector3 horizontalVelocity = direction.sqrMagnitude <= 0.001f &&
+            Vector3 horizontalVelocity = !hasMoveInput &&
                 (IsGrounded || coyoteTimeRemaining > 0f)
                 ? Vector3.zero
                 : Vector3.MoveTowards(currentHorizontal, targetHorizontal,
@@ -140,7 +151,7 @@ namespace Rubber.Gameplay.Player
                 jumpSpeedLimit = Mathf.Max(0f, velocity.y + Physics.gravity.y * Time.fixedDeltaTime);
             body.linearVelocity = velocity;
             if ((IsGrounded || coyoteTimeRemaining > 0f) && !jumping && velocity.y <= .1f &&
-                direction.sqrMagnitude > 0.001f && horizontalVelocity.sqrMagnitude > 0.001f)
+                hasMoveInput && horizontalVelocity.sqrMagnitude > 0.001f)
                 TryStep(horizontalVelocity * Time.fixedDeltaTime);
 
             if (stats.ShouldRespawn(body.position))

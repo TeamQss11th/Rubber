@@ -247,6 +247,8 @@ public sealed class PlayerAudio : MonoBehaviour
             _ => .16f
         };
         Sfx.Play(wetTile ? "step_wet" : "step_" + ground, gain: gain);
+        if (!wetTile && hands && hands.HeldDuck && hands.HeldDuck.BackwardOnly)
+            Sfx.Play("shoe_glide", gain: .14f, gap: .32f);
         if (moisture > 0 && !wetTile && ground != "damp")
         {
             bool porous = ground == "grass" || ground == "path" || ground == "sand";

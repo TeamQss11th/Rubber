@@ -55,7 +55,8 @@ namespace Rubber.World
                 var p=transform.TransformPoint(local);float depth=water.Height-p.y;
                 if(depth<=0||p.y<water.bottom||!water.Contains(p))continue;
                 submerged++;
-                float lift=body.mass*Physics.gravity.magnitude/floatPoints.Length*Mathf.Clamp(depth/Mathf.Max(.005f,equilibriumDepth),0,4);
+                float ratio=Mathf.Clamp(depth/Mathf.Max(.005f,equilibriumDepth),0,4);
+                float lift=body.mass*Physics.gravity.magnitude/floatPoints.Length*(duck?duck.LimitBuoyancy(ratio):ratio);
                 var resistance=-body.GetPointVelocity(p)*body.mass*waterResistance/floatPoints.Length;
                 body.AddForceAtPosition(Vector3.up*lift+resistance,p,ForceMode.Force);
             }

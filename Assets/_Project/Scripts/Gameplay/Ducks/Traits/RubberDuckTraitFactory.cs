@@ -18,6 +18,13 @@ namespace Rubber.Gameplay.Ducks.Traits
                 RubberDuckTraitType.Hover => new HoverTrait(),
                 RubberDuckTraitType.Aura => new AuraTrait(),
                 RubberDuckTraitType.Steam => new SteamTrait(),
+                RubberDuckTraitType.Magnet => new MagnetTrait(),
+                RubberDuckTraitType.Jet => new JetTrait(),
+                RubberDuckTraitType.Steel => new SteelTrait(),
+                RubberDuckTraitType.Singer => new SingerTrait(),
+                RubberDuckTraitType.Moonwalk => new MoonwalkTrait(),
+                RubberDuckTraitType.Fire => new FireTrait(),
+                RubberDuckTraitType.Bartender => new BartenderTrait(),
                 _ => null
             };
         }
