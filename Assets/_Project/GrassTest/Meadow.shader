@@ -29,23 +29,7 @@ Shader "Rubber/Meadow"
         float4 _FadeRanges, _LodView;
         float _Wind, _Radius;
         CBUFFER_END
-        float _IslandNight;
-        float3 _IslandMoon;
-        float4 _KeyringOrigin, _KeyringDirection, _KeyringRadiance;
-
-        float hash(float2 p)
-        {
-            float3 q=frac(p.xyx*.1031);
-            q+=dot(q,q.yzx+33.33);
-            return frac((q.x+q.y)*q.z);
-        }
-        float noise(float2 p)
-        {
-            float2 i=floor(p), f=frac(p);
-            f=f*f*(3-2*f);
-            return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),
-                        lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);
-        }
+        #include "MeadowAppearance.hlsl"
         struct V { float4 clipPos:SV_POSITION; float3 world:TEXCOORD0; half4 color:COLOR; };
         V vert(float3 pos:POSITION,float3 uv:TEXCOORD0,float3 root:TEXCOORD1)
         {
@@ -68,18 +52,15 @@ Shader "Rubber/Meadow"
                 uv.z*=lerp(.45,1,keep);
                 x=root.xy;
             }
-            float patchColor=noise(x*.54);
-            // Keep the same palette and silhouette across LODs and wind phases.
-            float meadow=noise(float2(x.x*.13+x.y*.09,x.y*.13-x.x*.09)+17.3);
-            float vigor=smoothstep(.24,.76,meadow*.62+patchColor*.38);
+            float2 pattern=MeadowPattern(x);
+            float vigor=smoothstep(.24,.76,pattern.x*.62+pattern.y*.38);
             float2 blade=frac(seed*float2(73.37,157.63));
             float growth=lerp(.62,1.27,vigor)+.62*(blade.x-.5);
             float heightScale=lerp(1,growth,_HeightSpread);
             p.xz=x+(p.xz-x)*lerp(1,heightScale,.36);
             p.y+=uv.z*(heightScale-1);
             uv.z*=heightScale;
-            float2 flow=(x-_Flow.zw)*_Waves.x;
-            float gust=_Waves.y*smoothstep(.22,.83,noise(flow*float2(.65,.35))*.78+noise(flow*1.4)*.22);
+            float gust=MeadowGust(x);
             float2 lean=float2(cos(seed*6.28),sin(seed*6.28))*.26;
             float2 across=float2(-_Flow.y,_Flow.x);
             float flutter=.08*_Waves.z*sin(dot(x,float2(2,3))-_Waves.w+seed);
@@ -98,37 +79,14 @@ Shader "Rubber/Meadow"
             p.y-=uv.z*min(.9,dot(bend,bend)*.78+push*.24*t);
             o.world=p;
             o.clipPos=TransformWorldToHClip(p);
-            float light=.83+.13*patchColor+.10*blade.x+.08*gust*_Wind;
-            // Keep the broad colour gradient independent of the steeper height curve.
-            float hue=saturate(.76*meadow+.24*patchColor+.12*(blade.y-.5));
-            half3 tip=lerp(lerp(_DryTip.rgb,_Tip.rgb,hue),
-                           lerp(_Tip.rgb,_DeepTip.rgb,hue),hue);
-            half3 baseTint=_Root.rgb*lerp(half3(2.3,.88,.38),half3(.58,.72,.78),hue);
-            half3 rootTint=lerp(_Root.rgb,baseTint,_Variation);
-            o.color.rgb=lerp(rootTint,lerp(_Tip.rgb,tip,_Variation),t*(.48+.44*t))*light*(1-.57*push);
+            o.color.rgb=MeadowTint(pattern,blade,t*(.48+.44*t),gust)*(1-.57*push);
             o.color.a=t;
             if (_LodView.w>0) o.color.rgb=half3(saturate(lod*2),saturate(2-lod*2),0);
             return o;
         }
         half4 frag(V i):SV_Target
         {
-            Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
-            // IslandDayCycle sends the opposite of the solar direction, even before moonrise.
-            // Only the western descent loses skylight early. Keep dawn and previews unchanged.
-            half dusk=smoothstep(.58,.74,_IslandMoon.x)*(1-smoothstep(0,.68,-_IslandMoon.y));
-            half3 sky=lerp(half3(.32,.38,.42),half3(.135,.12,.165),dusk);
-            half3 fill=lerp(sky,half3(.018,.038,.093),_IslandNight);
-            // Neighbouring blades screen low sunlight more at the roots than at the tips.
-            half exposure=lerp(1,lerp(.32,.64,i.color.a),dusk*(1-_IslandNight));
-            if (_KeyringRadiance.w > 0)
-            {
-                float3 d = i.world - _KeyringOrigin.xyz;
-                float r2 = max(dot(d,d), .01);
-                float cone = smoothstep(.743, .961, dot(d, _KeyringDirection.xyz) * rsqrt(r2));
-                float fade = saturate(1 - r2 * _KeyringOrigin.w);
-                fill += _KeyringRadiance.rgb * (.46 * cone * fade * fade / (1 + r2));
-            }
-            return half4(i.color.rgb*(fill+.72*exposure*sun.color*sun.shadowAttenuation),1);
+            return half4(i.color.rgb*MeadowLighting(i.world,i.color.a),1);
         }
         ENDHLSL
     }

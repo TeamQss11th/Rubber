@@ -12,6 +12,12 @@ public class GrassMeadow : MonoBehaviour
     public Transform floorTiles;
     [Tooltip("모래 경계에서 잔디가 원래 크기와 밀도로 자라기까지의 거리(m)")]
     [Range(1,20)] public float beachFade = 6;
+    [Tooltip("나비 공터와 초원의 야생화 밀도. 0이면 꽃을 그리지 않습니다.")]
+    [Range(0,2)] public float wildflowerDensity = 1;
+    WildflowerMeadow flowers;
+    System.Collections.Generic.IReadOnlyList<Vector3> clearings;
+    internal System.Collections.Generic.IReadOnlyList<Vector3> ButterflyClearings =>
+        clearings ??= Rubber.World.IslandWildlife.FindClearings(islandSurface);
     IslandLawn lawn;
     public int LawnBlocks => lawn?.Blocks ?? 0;
     readonly Plane[] planes = new Plane[6];
@@ -56,6 +62,12 @@ public class GrassMeadow : MonoBehaviour
     Mesh blades;
     MeshRenderer field;
     MaterialPropertyBlock props;
+    Renderer ground;
+    MaterialPropertyBlock groundProps, originalGroundProps;
+    static readonly int[] Palette = {
+        Shader.PropertyToID("_Root"), Shader.PropertyToID("_Tip"),
+        Shader.PropertyToID("_DeepTip"), Shader.PropertyToID("_DryTip")
+    };
     readonly Vector4[] path = new Vector4[9];
     float clock, sample, phase;
     Vector2 windOffset;
@@ -69,11 +81,25 @@ public class GrassMeadow : MonoBehaviour
         if (islandSurface && floorTiles)
         {
             lawn=new IslandLawn(islandSurface,floorTiles,gameplay);
+            var terrain=islandSurface.GetComponent<Renderer>();
+            if (gameplay && terrain.sharedMaterial.IsKeywordEnabled("_GRASS_GROUND"))
+            {
+                // IslandLawn uses material slot zero for the meadow. Leave other surfaces alone.
+                ground=terrain;
+                originalGroundProps=new MaterialPropertyBlock();
+                ground.GetPropertyBlock(originalGroundProps,0);
+                groundProps=new MaterialPropertyBlock();
+                ground.GetPropertyBlock(groundProps,0);
+            }
             builtFade=beachFade;
             tiles=new Tile[lawn.centers.Count];
             for(int i=0;i<tiles.Length;i++)
                 tiles[i]=new Tile { center=lawn.centers[i], levels=new Mesh[3] };
-            if (!Application.IsPlaying(gameObject)) PreviewIsland();
+            if (!Application.IsPlaying(gameObject))
+            {
+                PreviewIsland();
+                RenderPipelineManager.beginCameraRendering += PreviewFlowers;
+            }
             else GetComponent<MeshFilter>().sharedMesh=null;
             return;
         }
@@ -169,9 +195,9 @@ public class GrassMeadow : MonoBehaviour
         };
     }
 
-    void DrawIsland(Transform eye)
+    void DrawIsland(Transform eye, Vector4 ranges)
     {
-        float a=nearDistance, b=Mathf.Max(a+8,farDistance), c=Mathf.Max(b+8,drawDistance);
+        float a=ranges.x, b=ranges.y, c=ranges.z;
         float mid=b-a, end=c-b;
         // Two overlapping disappearance intervals per mesh, in metres.
         fadeRanges[0]=new Vector4(a,a+.22f*mid,a+.11f*mid,a+.40f*mid);
@@ -179,7 +205,8 @@ public class GrassMeadow : MonoBehaviour
         fadeRanges[2]=new Vector4(a+.78f*mid,b+.38f*end,b+.2f*end,c);
         var camera=eye.GetComponent<Camera>();
         GeometryUtility.CalculateFrustumPlanes(camera,planes);
-        props.SetVector("_LodView",new Vector4(a,b,c,showLod ? 1 : 0));
+        props.SetVector("_LodView",ranges);
+        flowers?.Draw(camera,planes,props,gameObject.layer,c);
         var material=field.sharedMaterial;
         foreach(var tile in tiles)
         {
@@ -240,8 +267,23 @@ public class GrassMeadow : MonoBehaviour
         GetComponent<MeshFilter>().sharedMesh=blades;
     }
 
+    void PreviewFlowers(ScriptableRenderContext context, Camera camera)
+    {
+        if (flowers==null || (camera.cameraType!=CameraType.SceneView && camera.cameraType!=CameraType.Game)) return;
+        GeometryUtility.CalculateFrustumPlanes(camera,planes);
+        flowers.Draw(camera,planes,props,gameObject.layer,drawDistance);
+    }
+
     void OnDisable()
     {
+        RenderPipelineManager.beginCameraRendering -= PreviewFlowers;
+        flowers?.Release();
+        flowers=null;
+        clearings=null;
+        if (ground)
+            ground.SetPropertyBlock(originalGroundProps.isEmpty ? null : originalGroundProps,0);
+        ground=null;
+        originalGroundProps=groundProps=null;
         if (blades) DestroyImmediate(blades);
         lawn=null;
         if (tiles == null) return;
@@ -371,8 +413,33 @@ public class GrassMeadow : MonoBehaviour
             windOffset += axis * distance;
             flutterPhase += distance * (4f / 1.75f);
         }
-        props.SetVector("_Flow", new Vector4(axis.x, axis.y, windOffset.x, windOffset.y));
-        props.SetVector("_Waves", new Vector4(1f / Mathf.Max(.2f, waveSize), gustStrength, flutter, flutterPhase));
+        var flow=new Vector4(axis.x, axis.y, windOffset.x, windOffset.y);
+        var waves=new Vector4(1f / Mathf.Max(.2f, waveSize), gustStrength, flutter, flutterPhase);
+        props.SetVector("_Flow",flow);
+        props.SetVector("_Waves",waves);
+        float mid=Mathf.Max(nearDistance+8,farDistance);
+        var ranges=new Vector4(nearDistance,mid,Mathf.Max(mid+8,drawDistance),showLod ? 1 : 0);
+        if (lawn!=null && gameplay)
+        {
+            if (flowers!=null && (flowers.Density!=wildflowerDensity || builtFade!=beachFade))
+            {
+                flowers.Release();
+                flowers=null;
+            }
+            if (wildflowerDensity>0 && flowers==null)
+                flowers=new WildflowerMeadow(lawn,ButterflyClearings,wildflowerDensity,beachFade);
+        }
+        if (ground)
+        {
+            var palette=field.sharedMaterial;
+            foreach (int id in Palette) groundProps.SetColor(id,palette.GetColor(id));
+            groundProps.SetFloat("_Variation",palette.GetFloat("_Variation"));
+            groundProps.SetVector("_LodView",ranges);
+            groundProps.SetVector("_Flow",flow);
+            groundProps.SetVector("_Waves",waves);
+            groundProps.SetFloat("_Wind",calm ? 0 : wind);
+            ground.SetPropertyBlock(groundProps,0);
+        }
         if (tiles == null || (lawn!=null && !Application.IsPlaying(gameObject)))
         {
             if (lawn!=null && builtFade!=beachFade)
@@ -388,7 +455,7 @@ public class GrassMeadow : MonoBehaviour
         var eye = walkthroughInput && !freeCamera ? walkthroughCamera.transform : view;
         if (lawn!=null)
         {
-            DrawIsland(eye);
+            DrawIsland(eye,ranges);
             return;
         }
         foreach (var tile in tiles)

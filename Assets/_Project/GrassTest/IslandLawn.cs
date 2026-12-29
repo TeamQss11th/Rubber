@@ -136,13 +136,15 @@ internal sealed class IslandLawn
         }
     }
 
-    public bool Place(ref Vector3 root, float roll, float fade, out float scale)
+    public bool Place(ref Vector3 root, float roll, float fade, out float scale, bool flower=false)
     {
         scale=1;
         int x=Mathf.FloorToInt((root.x-left)*Samples), z=Mathf.FloorToInt((root.z-bottom)*Samples);
         if (x<0 || x>=width || z<0 || z>=depth) return false;
         int i=z*width+x;
         if (heights[i]==0) return false;
+        if (flower && (x==0 || z==0 || x==width-1 || z==depth-1 ||
+            heights[i-1]==0 || heights[i+1]==0 || heights[i-width]==0 || heights[i+width]==0)) return false;
         float growth=Mathf.SmoothStep(0,1,sand[i]/(Samples*Mathf.Max(.1f,fade)));
         if(shore && growth>0)
         {
@@ -161,6 +163,8 @@ internal sealed class IslandLawn
         // Resolve the exact slope and reject roots across a material seam.
         var ray=new Ray(new Vector3(root.x,heights[i]+1,root.z),Vector3.down);
         if (!surface.Raycast(ray,out var hit,2) || hit.triangleIndex>=lawnEnd) return false;
+        if (flower && (hit.normal.y<.84f || Physics.CheckCapsule(hit.point+Vector3.up*.19f,
+            hit.point+Vector3.up*.65f,.14f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))) return false;
         root.y=hit.point.y-.012f;
         return true;
     }

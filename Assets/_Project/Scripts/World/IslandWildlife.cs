@@ -10,7 +10,7 @@ namespace Rubber.World
         WildlifeBatch wings, lights;
         Camera view;
         readonly Plane[] planes = new Plane[6];
-        readonly List<Vector3> clearings = new();
+        IReadOnlyList<Vector3> clearings = System.Array.Empty<Vector3>();
         public int ClearingCount => clearings.Count;
         public int VisibleGulls { get; private set; }
         public int VisibleButterflies { get; private set; }
@@ -31,7 +31,7 @@ namespace Rubber.World
             foreach (var grass in FindObjectsByType<GrassMeadow>())
             {
                 if (grass.gameObject.scene != gameObject.scene || !grass.gameplay || !grass.islandSurface) continue;
-                FindClearings(grass.islandSurface);
+                clearings = grass.ButterflyClearings;
                 break;
             }
         }
@@ -43,8 +43,9 @@ namespace Rubber.World
         }
 
         // Same first submesh as IslandLawn. Sample once, never a ray per insect per frame.
-        void FindClearings(MeshCollider lawn)
+        internal static List<Vector3> FindClearings(MeshCollider lawn)
         {
+            var clearings = new List<Vector3>();
             var bounds = lawn.bounds;
             int end = (int)lawn.sharedMesh.GetIndexCount(0)/3;
             var random = new System.Random(2251);
@@ -61,6 +62,7 @@ namespace Rubber.World
                     Quaternion.identity,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
                 clearings.Add(hit.point);
             }
+            return clearings;
         }
 
         static float Ease(float from, float to, float x) =>

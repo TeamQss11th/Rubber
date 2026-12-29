@@ -39,7 +39,13 @@ Shader "Finduck/Meadow Edges"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor, _RockTint, _WalkTint;
                 half _Smoothness;
+                float4 _Root, _Tip, _DeepTip, _DryTip;
+                float4 _Flow, _Waves, _LodView;
+                float _Variation, _Wind;
             CBUFFER_END
+            #if defined(_GRASS_GROUND)
+                #include "Assets/_Project/GrassTest/MeadowAppearance.hlsl"
+            #endif
             struct Varyings
             {
                 float4 clipPos : SV_POSITION;
@@ -100,6 +106,24 @@ Shader "Finduck/Meadow Edges"
                 surface.alpha=1;
                 surface.smoothness=_Smoothness;
                 half4 color=UniversalFragmentPBR(lighting,surface);
+                #if defined(_GRASS_GROUND)
+                    // Only the planted submesh receives LOD distances from GrassMeadow.
+                    float d=distance(GetCameraPositionWS(),input.world);
+                    UNITY_BRANCH if (_LodView.y>0 && d>_LodView.x)
+                    {
+                        half cover=.86*smoothstep(_LodView.x,_LodView.y,d);
+                        #if defined(_SHORE_BLEND)
+                            // Keep the bare margins where IslandLawn thins out near sand and rock.
+                            float2 shore=SAMPLE_TEXTURE2D_LOD(_ShoreDistances,sampler_ShoreDistances,input.world.xz/224+.5,0).gb*8;
+                            cover*=smoothstep(.1,1.94,shore.x)*smoothstep(.68,3.55,shore.y);
+                        #endif
+                        float2 x=input.world.xz;
+                        // Use a representative mid-blade colour, averaging per-blade randomness.
+                        half3 canopy=MeadowTint(MeadowPattern(x),float2(.5,.5),.42,MeadowGust(x));
+                        canopy*=MeadowLighting(input.world,.58);
+                        color.rgb=lerp(color.rgb,canopy,cover);
+                    }
+                #endif
                 color.rgb=MixFog(color.rgb,ComputeFogFactor(TransformWorldToHClip(input.world).z));
                 return color;
             }
