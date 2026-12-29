@@ -84,6 +84,13 @@ public sealed class Sfx : MonoBehaviour
     public static bool Near(Vector3 point, float radius = 24f) =>
         instance && (!instance.listener || (instance.listener.position - point).sqrMagnitude < radius * radius);
 
+    public static void PlayDuck(int duckId)
+    {
+        string cue = "duck_" + duckId;
+        if (instance && !instance.cues.ContainsKey(cue)) cue = "duck_2001";
+        Play(cue, gain: .69f, delay: .16f);
+    }
+
     public static void Play(string id, Vector3? point = null, float gain = .65f,
         float gap = .07f, float delay = 0, bool ui = false, Transform owner = null, bool ambient = false,
         float minDistance = 2f)
